@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>vguitar</title>
+<meta name="claude:search" content="エレキギターとエフェクターのリアルタイム物理・電気シミュレーター。TAB譜・JSON・MIDIの演奏データを渡すと、弦の振動、SSHピックアップ、ボリュームとトーンの回路、歪みやコーラスなど11種のペダルを計算して鳴らす。赤いギターの絵のフレットを触って弾け、音作りはプリセットに保存できる。Electric guitar simulator, amp and pedalboard synth.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>vguitar</h1>
+  <div class="presets">
+    <label for="preset">プリセット</label>
+    <select id="preset"></select>
+    <button type="button" id="save">保存</button>
+    <button type="button" id="del">削除</button>
+    <button type="button" id="share">書き出し/読み込み</button>
+  </div>
+  <div id="master"></div>
+</header>
+<p id="msg" role="status" hidden></p>
+<form id="saveBox" class="box" hidden>
+  <label for="pname">プリセット名</label><input id="pname" maxlength="40" autocomplete="off" required>
+  <button>この音を保存</button><button type="button" data-close>やめる</button>
+</form>
+<div id="shareBox" class="box" hidden>
+  <label for="json">いまの音作り(JSON)。別の設定を貼り付けて読み込むこともできる</label>
+  <textarea id="json" rows="6" spellcheck="false"></textarea>
+  <button type="button" id="copy">コピー</button><button type="button" id="apply">読み込む</button><button type="button" data-close>閉じる</button>
+</div>
+
+<main>
+  <section class="guitar" aria-label="ギター">
+    <div class="scroll"><div id="neck"></div></div>
+    <div class="under">
+      <div class="player">
+        <div class="row">
+          <button type="button" id="play">再生</button>
+          <select id="song" aria-label="曲"></select>
+          <label class="chk"><input type="checkbox" id="loop" checked>くり返す</label>
+        </div>
+        <input type="range" id="pos" aria-label="再生位置" min="0" max="1" step="0.001" value="0">
+        <div class="row">
+          <label for="bpm">テンポ</label><input type="number" id="bpm" min="20" max="400" step="1">
+          <label class="file" for="file">ファイルを開く</label><input type="file" id="file" accept=".mid,.midi,.json,.txt,.tab">
+          <button type="button" id="midi" hidden>MIDI鍵盤をつなぐ</button>
+        </div>
+        <label for="text">演奏データ(TAB譜かJSON)</label>
+        <textarea id="text" rows="10" spellcheck="false" wrap="off"></textarea>
+        <div class="row"><button type="button" id="load">このデータを使う</button><span id="info"></span></div>
+        <details><summary>書き方と弾き方</summary>
+          <p>TABは1文字が16分音符。<code>5h7</code> ハンマリング、<code>7p5</code> プリング、<code>5/7</code> スライド、<code>7b9r7</code> チョーキングと戻し、<code>~</code> ビブラート、<code>&lt;12&gt;</code> ハーモニクス、<code>x</code> ブラッシング、<code>.</code> 音を止める。<code>P|</code> の行の <code>x</code> はパームミュート、<code>V|</code> の行の1〜9は強さ。</p>
+          <p>JSONは <code>{"bpm":120,"notes":[{"t":0,"s":6,"f":3,"d":1,"v":0.8,"how":"pick"}]}</code>。<code>t</code> と <code>d</code> は拍、<code>s</code> は弦、<code>f</code> はフレット。</p>
+          <p>指板を押すとその場で鳴る。押したまま横に動かすとスライド、縦でチョーキング。パソコンのキーは下の段から6・5・4・3弦の0〜9フレット、スペースで再生と停止。</p>
+        </details>
+      </div>
+      <div class="controls">
+        <fieldset class="five"><legend>ピックアップ</legend><div id="five"></div><output id="puName"></output></fieldset>
+        <div class="main" id="pots"></div>
+        <div class="setup" id="setup"></div>
+      </div>
+    </div>
+  </section>
+  <section class="board" aria-labelledby="bh">
+    <h2 id="bh">ペダルボード</h2>
+    <p>左から右、上から下の順に音が通る。矢印で並べ替えられる。</p>
+    <div id="pedals"></div>
+  </section>
+</main>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

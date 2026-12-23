@@ -1,0 +1,233 @@
+//! 物理が狙いどおりかを、波形を測って確かめる。
+use vguitar_dsp::{string::*, Engine, BLOCK};
+
+const SR: f64 = 48000.0;
+
+fn run(e: &mut Engine, secs: f64) -> Vec<f64> {
+    let mut o = vec![];
+    while (o.len() as f64) < secs * SR {
+        e.render(BLOCK);
+        o.extend(e.di.iter().map(|v| *v as f64));
+    }
+    o
+}
+/// 窓付き DFT の値
+fn mag(x: &[f64], f: f64) -> f64 {
+    let n = x.len() as f64;
+    let (mut a, mut b) = (0.0, 0.0);
+    for (i, v) in x.iter().enumerate() {
+        let w = 0.5 - 0.5 * (2.0 * std::f64::consts::PI * i as f64 / n).cos();
+        let p = 2.0 * std::f64::consts::PI * f * i as f64 / SR;
+        a += v * w * p.cos();
+        b += v * w * p.sin();
+    }
+    (a * a + b * b).sqrt() / n * 4.0
+}
+/// 期待値の周辺で基音のピークを探す(粗く→細かく)
+fn pitch(x: &[f64], f: f64) -> f64 {
+    let scan = |mid: i32, half: i32, step: i32| {
+        (mid - half..=mid + half)
+            .step_by(step as usize)
+            .map(|c| (mag(x, f * 2f64.powf(c as f64 / 1200.0)), c))
+            .fold((0.0, 0), |a, b| if b.0 > a.0 { b } else { a })
+            .1
+    };
+    scan(scan(0, 80, 10), 10, 1) as f64
+}
+fn rms(x: &[f64]) -> f64 { (x.iter().map(|v| v * v).sum::<f64>() / x.len() as f64).sqrt() }
+fn hz(s: usize, f: f64) -> f64 { GAUGES[s].f0 * 2f64.powf(f / 12.0) }
+
+fn note(s: usize, f: f64, vel: f64) -> Engine {
+    let mut e = Engine::new(SR);
+    e.event(0, s, f, 0.0, 0.004);
+    run(&mut e, 0.03);
+    e.event(2, s, vel, 0.0, 0.0);
+    e
+}
+
+fn check_tuning(s: usize) {
+    let mut row = vec![];
+    let mut worst: f64 = 0.0;
+    for f in [0, 1, 2, 3, 5, 7, 9, 12, 15, 17, 19, 22] {
+        let mut e = note(s, f as f64, 0.35);
+        run(&mut e, 0.15);
+        let x = run(&mut e, 0.5);
+        let c = pitch(&x, hz(s, f as f64));
+        row.push(format!("{f}:{c:+}"));
+        worst = worst.max(c.abs());
+    }
+    println!("string {} grid {:?}  {}", s + 1, GString::new(s, SR).grid(), row.join(" "));
+    assert!(worst <= 8.0, "worst {worst} cents");
+}
+#[test] fn tuning_1() { check_tuning(0) }
+#[test] fn tuning_2() { check_tuning(1) }
+#[test] fn tuning_3() { check_tuning(2) }
+#[test] fn tuning_4() { check_tuning(3) }
+#[test] fn tuning_5() { check_tuning(4) }
+#[test] fn tuning_6() { check_tuning(5) }
+
+#[test]
+fn levels_and_decay() {
+    for s in 0..6 {
+        for f in [0.0, 5.0, 12.0] {
+            let mut e = note(s, f, 0.7);
+            let a = run(&mut e, 0.2);
+            run(&mut e, 0.8);
+            let b = run(&mut e, 0.2);
+            let pk = a.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+            println!("string {} fret {f}: peak {:.3}V rms {:.3} 1s later {:.1} dB", s + 1, pk, rms(&a), 20.0 * (rms(&b) / rms(&a)).log10());
+            assert!(pk > 0.03 && pk < 2.0);
+            assert!(rms(&b) > rms(&a) * 0.02, "dies too fast");
+        }
+    }
+}
+
+#[test]
+fn twelfth_fret_harmonic_doubles_pitch() {
+    let mut e = Engine::new(SR);
+    e.event(6, 4, 12.0, 0.0, 0.0);
+    e.event(2, 4, 0.7, 0.0, 0.0);
+    run(&mut e, 0.08);
+    e.event(7, 4, 0.0, 0.0, 0.0);
+    run(&mut e, 0.1);
+    let x = run(&mut e, 0.5);
+    let (f1, f2) = (mag(&x, 110.0), mag(&x, 220.0));
+    println!("f1 {f1:.5} f2 {f2:.5}");
+    assert!(f2 > 10.0 * f1);
+}
+
+#[test]
+fn hammer_on_sounds_without_picking() {
+    let mut e = note(2, 5.0, 0.7);
+    run(&mut e, 0.3);
+    e.event(0, 2, 7.0, 0.0, 0.003);
+    run(&mut e, 0.1);
+    let x = run(&mut e, 0.4);
+    let c = pitch(&x, hz(2, 7.0));
+    println!("hammer {c} cents rms {:.4}", rms(&x));
+    assert!(c.abs() <= 8.0 && rms(&x) > 0.005);
+}
+
+#[test]
+fn bend_raises_whole_tone() {
+    let mut e = note(1, 8.0, 0.6);
+    e.event(3, 1, 2.0, 0.1, 0.0);
+    run(&mut e, 0.3);
+    let c = pitch(&run(&mut e, 0.5), hz(1, 10.0));
+    println!("bend {c}");
+    assert!(c.abs() <= 10.0);
+}
+
+#[test]
+fn slide_arrives_and_keeps_ringing() {
+    let mut e = note(3, 5.0, 0.8);
+    run(&mut e, 0.2);
+    e.event(0, 3, 9.0, 0.15, 0.004);
+    run(&mut e, 0.3);
+    let x = run(&mut e, 0.4);
+    let c = pitch(&x, hz(3, 9.0));
+    println!("slide {c} rms {:.4}", rms(&x));
+    assert!(c.abs() <= 8.0 && rms(&x) > 0.004);
+}
+
+#[test]
+fn palm_mute_shortens_and_release_silences() {
+    let mut open = note(5, 0.0, 0.8);
+    let mut pm = Engine::new(SR);
+    pm.event(4, 5, 0.6, 0.0, 0.0);
+    run(&mut pm, 0.03);
+    pm.event(2, 5, 0.8, 0.0, 0.0);
+    run(&mut open, 0.3); run(&mut pm, 0.3);
+    let (a, b) = (rms(&run(&mut open, 0.1)), rms(&run(&mut pm, 0.1)));
+    println!("open {a:.4} pm {b:.4}");
+    assert!(b < 0.4 * a);
+    open.event(1, 5, 0.25, 0.0, 0.0);
+    run(&mut open, 0.25);
+    let c = rms(&run(&mut open, 0.1));
+    println!("released {c:.5}");
+    assert!(c < 0.05 * a);
+}
+
+#[test]
+fn low_action_buzzes() {
+    let hits = |act: f64, vel: f64| {
+        let mut e = Engine::new(SR);
+        e.set_param(0, 7, act);
+        e.event(0, 5, 3.0, 0.0, 0.004);
+        run(&mut e, 0.05);
+        let n = e.strings[5].buzz;
+        e.event(2, 5, vel, 0.0, 0.0);
+        run(&mut e, 0.4);
+        e.strings[5].buzz - n
+    };
+    let (low, normal, soft) = (hits(1.0, 1.0), hits(2.4, 1.0), hits(1.8, 0.4));
+    println!("fret hits: low action {low}, high action {normal}, normal action played softly {soft}");
+    assert!(low > 100 && low > 2 * normal.max(1) && soft < low / 10);
+}
+
+#[test]
+fn switch_positions_and_tone_change_the_signal() {
+    let spec = |pos: f64, tone: f64| {
+        let mut e = Engine::new(SR);
+        e.set_param(0, 0, pos);
+        e.set_param(0, 2, tone);
+        e.event(2, 4, 0.7, 0.0, 0.0);
+        let early = run(&mut e, 0.05);
+        run(&mut e, 0.25);
+        let x = run(&mut e, 0.4);
+        let d: Vec<f64> = early.windows(3).map(|w| w[2] - 2.0 * w[1] + w[0]).collect();
+        println!("pos {pos} tone {tone}: rms {:.4} h1 {:.4} h5 {:.4} h20 {:.5}", rms(&x), mag(&x, 110.0), mag(&x, 550.0), mag(&x, 2212.0));
+        (mag(&x, 110.0), rms(&d), rms(&x))
+    };
+    let r: Vec<_> = (1..=5).map(|p| spec(p as f64, 1.0)).collect();
+    assert!(r[4].0 / r[4].2 > r[0].0 / r[0].2, "neck is fuller than bridge");
+    let dark = spec(1.0, 0.0);
+    assert!(dark.1 / dark.2 < 0.7 * r[0].1 / r[0].2);
+}
+
+#[test]
+fn hum_cancels_in_humbucker() {
+    let h = |pos: f64| { let mut e = Engine::new(SR); e.set_param(0, 9, 1.0); e.set_param(0, 0, pos); run(&mut e, 0.2); rms(&run(&mut e, 0.2)) };
+    let v: Vec<f64> = (1..=5).map(|p| h(p as f64)).collect();
+    println!("{v:?}");
+    assert!(v[0] < 0.05 * v[2] && v[1] < 0.2 * v[2] && v[3] < 0.2 * v[2]);
+}
+
+/// 乱打しても発散しない
+#[test]
+fn survives_abuse() {
+    let mut e = Engine::new(SR);
+    for u in 1..=11 { e.set_param(u, 0, 1.0); for p in 1..8 { e.set_param(u, p, 1.0); } }
+    let mut r = 12345u32;
+    let mut rnd = || { r = r.wrapping_mul(1664525).wrapping_add(1013904223); (r >> 8) as f64 / (1u32 << 24) as f64 };
+    for _ in 0..4000 {
+        let s = (rnd() * 6.0) as usize;
+        let ty = (rnd() * 8.0) as usize;
+        let (a, b, c) = match ty {
+            0 => ((rnd() * 23.0).floor(), if rnd() < 0.5 { 0.05 } else { 0.0 }, 0.002 + rnd() * 0.01),
+            1 => (0.2, 0.0, 0.0),
+            2 => (rnd() * 2.0 - 1.0, 0.0, 0.0),
+            3 => (rnd() * 8.0 - 4.0, 0.05, 0.0),
+            4 => (rnd(), 0.0, 0.0),
+            5 => (rnd() * 2.0, 6.0, 0.0),
+            _ => (rnd() * 22.0, 0.0, 0.0),
+        };
+        e.event(ty, s, a, b, c);
+        e.render(BLOCK);
+        e.render(BLOCK);
+        for i in 0..BLOCK {
+            assert!(e.di[i].is_finite() && e.di[i].abs() < 20.0, "blew up {}", e.di[i]);
+            assert!(e.out[0][i].is_finite());
+        }
+    }
+}
+
+#[test]
+fn speed() {
+    let mut e = Engine::new(SR);
+    for u in 1..=11 { e.set_param(u, 0, 1.0); for p in 1..8 { e.set_param(u, p, 0.5); } }
+    for s in 0..6 { e.event(2, s, 0.8, 0.0, 0.0); }
+    let t = std::time::Instant::now();
+    run(&mut e, 2.0);
+    println!("native load {:.1}% of realtime", t.elapsed().as_secs_f64() / 2.0 * 100.0);
+}

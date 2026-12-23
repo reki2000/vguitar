@@ -1,0 +1,65 @@
+// AudioContext と worklet の世話。画面からもコンソールからも同じ窓口を使う。
+import { EV, compile } from './score.js';
+import { toMessages, UNIT } from './params.js';
+
+export class Engine extends EventTarget {
+  #boot = null; #node = null; #queue = [];
+  ctx = null; playing = false; score = null; bpm = 120; loop = true;
+
+  /** 最初のユーザー操作で呼ぶ(ブラウザは操作なしの発音を許さない) */
+  start() {
+    this.#boot ??= this.#init().catch(e => { this.#boot = null; throw e; });
+    if (this.ctx?.state === 'suspended') this.ctx.resume();
+    return this.#boot;
+  }
+  async #init() {
+    if (!window.AudioWorkletNode) throw new Error('このブラウザは AudioWorklet に対応していません(https か localhost で開く必要があります)');
+    this.ctx ??= new AudioContext({ latencyHint: 'interactive', sampleRate: 48000 });
+    this.ctx.resume();
+    const res = await fetch(new URL('../engine.wasm', import.meta.url));
+    if (!res.ok) throw new Error(`engine.wasm を取得できません(${res.status})`);
+    const wasm = await res.arrayBuffer();
+    await this.ctx.audioWorklet.addModule(new URL('../worklet.js', import.meta.url));
+    const node = new AudioWorkletNode(this.ctx, 'vguitar', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { wasm } });
+    await new Promise((ok, ng) => {
+      node.port.onmessage = e => e.data.type === 'ready' && ok();
+      node.onprocessorerror = () => ng(new Error('DSP を起動できませんでした'));
+    });
+    node.onprocessorerror = () => this.dispatchEvent(new CustomEvent('error', { detail: 'DSP が停止しました。再読み込みしてください' }));
+    node.port.onmessage = e => {
+      const m = e.data;
+      if (m.type === 'viz') this.dispatchEvent(new CustomEvent('viz', { detail: m }));
+      if (m.type === 'end') { this.playing = false; this.dispatchEvent(new Event('end')); }
+    };
+    node.connect(this.ctx.destination);
+    this.#node = node;
+    for (const m of this.#queue) node.port.postMessage(m);
+    this.#queue = [];
+  }
+  #send(m) { this.#node ? this.#node.port.postMessage(m) : this.#queue.push(m); }
+
+  /** 音作りの設定をまとめて反映 */
+  apply(state) {
+    this.#send({ type: 'params', list: toMessages(state) });
+    this.#send({ type: 'order', units: state.order.map(id => UNIT[id].unit) });
+  }
+  param(unit, p, v) { this.#send({ type: 'params', list: [[unit, p, v]] }); }
+
+  /** 演奏データを差し替える。at は再生位置(秒) */
+  load(score, bpm = score.bpm, at = 0) {
+    this.score = score; this.bpm = bpm;
+    this.#send({ type: 'song', ...compile(score, bpm), loop: this.loop, at });
+  }
+  setLoop(on) { this.loop = on; this.#send({ type: 'loop', loop: on }); }
+  async play(at) { await this.start(); this.playing = true; this.#send({ type: 'play', at }); }
+  stop() { this.playing = false; this.#send({ type: 'stop' }); }
+
+  /** その場で弾く。string は 1..6 */
+  noteOn(string, fret, vel = 0.75) {
+    const s = string - 1;
+    this.#send({ type: 'live', events: [[0, EV.BEND, s, 0, 0.004, 0], fret ? [0, EV.PRESS, s, fret, 0, 0.004] : [0, EV.LIFT, s, 0, 0, 0], [0.006, EV.PICK, s, vel, 0, 0]] });
+  }
+  slideTo(string, fret) { this.#send({ type: 'live', events: [[0, EV.PRESS, string - 1, fret, 0.05, 0.004]] }); }
+  noteOff(string) { this.#send({ type: 'live', events: [[0, EV.DAMP, string - 1, 0.25, 0, 0]] }); }
+  bend(string, semis) { this.#send({ type: 'live', events: [[0, EV.BEND, string - 1, semis, 0.02, 0]] }); }
+}
