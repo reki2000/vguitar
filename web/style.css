@@ -100,3 +100,12 @@ summary{list-style:none;font-weight:700}summary::before{content:"+";width:1.2em}
 .s-arm i{position:absolute;left:12px;right:12px;top:calc(50% - 62px);height:64px;border-radius:24px;background:var(--guard)}
 .s-arm span{position:absolute;inset:auto 0 8px;text-align:center;font-size:14px}
 @media(orientation:portrait){.stage{grid-template:auto auto minmax(0,1fr) minmax(0,.8fr)/minmax(0,1fr) 72px;grid-template-areas:"bar bar" "form form" "strum arm" "pads pads"}}
+
+.s-mode{display:flex;gap:3px}
+.stage:not(.solo) :is(.only-solo,.s-solo,.s-mute),.stage.solo :is(.only-chord,.s-pads,.s-strum){display:none}
+.stage.solo{grid-template:auto auto minmax(0,1fr) 84px/minmax(0,1fr) 72px;grid-template-areas:"bar bar" "form form" "solo arm" "solo mute"}
+.s-solo{grid-area:solo;display:grid;gap:7px;grid-template:repeat(4,minmax(0,1fr))/repeat(7,minmax(0,1fr));touch-action:none;cursor:pointer}
+.s-note{display:grid;place-items:center;border-radius:12px;background:#2b5d69;font-size:clamp(17px,2.8vw,28px);font-weight:700;pointer-events:none}
+.s-note.root{background:var(--body)}.s-note.on{background:var(--on);color:#1b1706}
+.s-mute{grid-area:mute;padding:0;font-size:14px;font-weight:700;border-radius:14px;background:#b93324;touch-action:none}.s-mute:hover{background:#b93324}.s-mute.on{background:var(--on);color:#1b1706}
+.busy .s-info{order:-1;background:var(--on);color:#1b1706;border-radius:8px;padding:8px 10px;font-weight:700}

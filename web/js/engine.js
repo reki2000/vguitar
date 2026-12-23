@@ -4,7 +4,7 @@ import { toMessages, UNIT } from './params.js';
 
 export class Engine extends EventTarget {
   #boot = null; #node = null; #queue = [];
-  ctx = null; playing = false; score = null; bpm = 120; loop = true;
+  ctx = null; wasm = null; out = null; playing = false; score = null; bpm = 120; loop = true;
 
   /** 最初のユーザー操作で呼ぶ(ブラウザは操作なしの発音を許さない) */
   start() {
@@ -20,7 +20,7 @@ export class Engine extends EventTarget {
     this.ctx.resume();
     const res = await fetch(new URL('../engine.wasm', import.meta.url));
     if (!res.ok) throw new Error(`engine.wasm を取得できません(${res.status})`);
-    const wasm = await res.arrayBuffer();
+    const wasm = this.wasm = await res.arrayBuffer();
     await this.ctx.audioWorklet.addModule(new URL('../worklet.js', import.meta.url));
     const node = new AudioWorkletNode(this.ctx, 'vguitar', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { wasm } });
     await new Promise((ok, ng) => {
@@ -33,7 +33,8 @@ export class Engine extends EventTarget {
       if (m.type === 'viz') this.dispatchEvent(new CustomEvent('viz', { detail: m }));
       if (m.type === 'end') { this.playing = false; this.dispatchEvent(new Event('end')); }
     };
-    node.connect(this.ctx.destination);
+    this.out = new GainNode(this.ctx);
+    node.connect(this.out).connect(this.ctx.destination);
     this.#node = node;
     for (const m of this.#queue) node.port.postMessage(m);
     this.#queue = [];
@@ -62,6 +63,8 @@ export class Engine extends EventTarget {
     this.#send({ type: 'live', events: [[0, EV.BEND, s, 0, 0.004, 0], fret ? [0, EV.PRESS, s, fret, 0, 0.004] : [0, EV.LIFT, s, 0, 0, 0], [0.006, EV.PICK, s, vel, 0, 0]] });
   }
   slideTo(string, fret) { this.#send({ type: 'live', events: [[0, EV.PRESS, string - 1, fret, 0.05, 0.004]] }); }
+  /** 押さえてある低い方の指へプリングで戻す */
+  pullTo(string, fret, bend = 0) { const s = string - 1; this.#send({ type: 'live', events: [[0, EV.BEND, s, bend, 0.01, 0], [0, EV.PRESS, s, fret, 0, 0.002], [0.0005, EV.PICK, s, -0.1, 0.25, 0]] }); }
   noteOff(string) { this.#send({ type: 'live', events: [[0, EV.DAMP, string - 1, 0.25, 0, 0]] }); }
   /** 音を出さずに左手だけ動かす。shape は6弦→1弦のフレット、null は弾かない弦。shape 自体が null なら全弦ミュート */
   fretChord(shape) {
