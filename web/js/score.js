@@ -1,13 +1,15 @@
 // 演奏データの読み込みと、演奏動作(押弦・ピッキングなど)への変換。DOM には触らない。
 //
-// 内部表現: { title, bpm, beats, loop, notes: [note] }
+// 内部表現: { title, bpm, beats, loop, notes: [note], arm: [[拍, mm | null], …] }
+// arm: その拍に着く位置。点の間は直線で動く。null はそこで手を離す
 // note: { t: 拍, s: 弦1..6, f: フレット0..22, d: 長さ(拍), v: 強さ0..1,
 //         how: pick|hammer|pull|slide|harm|mute, pm: 0..1, dir: 1|-1,
 //         bend: [[拍, 半音], …](t からの相対), vib: 半音, vibRate: Hz }
 
-export const EV = { PRESS: 0, DAMP: 1, PICK: 2, BEND: 3, PALM: 4, VIB: 5, TOUCH: 6, LIFT: 7 };
+export const EV = { PRESS: 0, DAMP: 1, PICK: 2, BEND: 3, PALM: 4, VIB: 5, TOUCH: 6, LIFT: 7, ARM: 8 };
 export const OPEN = [64, 59, 55, 50, 45, 40]; // 1弦→6弦の MIDI 番号
 export const FRETS = 22;
+export const ARM_DOWN = -1.6, ARM_UP = 0.4; // サドルの移動量 [mm]
 const HOWS = ['pick', 'hammer', 'pull', 'slide', 'harm', 'mute'];
 
 export function parseScore(text) {
@@ -40,8 +42,11 @@ export function fromJSON(src) {
       how: n.how ?? 'pick', pm: clamp(+n.pm || 0, 0, 1), vib: clamp(+n.vib || 0, 0, 2),
     };
   });
-  const end = notes.reduce((m, n) => Math.max(m, n.t + n.d), 0);
+  const arm = o.arm ?? [];
+  if (!(Array.isArray(arm) && arm.every(a => Array.isArray(a) && a.length === 2 && Number.isFinite(a[0]) && a[0] >= 0 && (a[1] === null || Number.isFinite(a[1]))))) throw new Error('arm は [[拍, mm], …] です(離すときは null)');
+  const end = Math.max(notes.reduce((m, n) => Math.max(m, n.t + n.d), 0), ...arm.map(a => a[0]));
   return {
+    arm: arm.map(([t, v]) => [t, v === null ? null : clamp(v, ARM_DOWN, ARM_UP)]).sort((a, b) => a[0] - b[0]),
     title: String(o.title ?? ''), bpm: Number.isFinite(o.bpm) ? clamp(o.bpm, 20, 400) : 120,
     beats: Number.isFinite(o.beats) && o.beats > 0 ? o.beats : Math.ceil(end), loop: o.loop !== false, notes,
   };
@@ -51,11 +56,13 @@ export function fromJSON(src) {
  * TAB譜。1文字 = 1拍の 1/4(「unit: 8」なら 1/2)。「|」は時間に数えない。
  *   数字 フレット   x ブラッシング   . 音を止める   <12> ハーモニクス   ~ ビブラート
  *   5h7 ハンマリング   7p5 プリング   5/7 7\5 スライド   7b9 チョーキング   b9r7 戻す
+ *   「W|」の行はアーム。0〜9 はその位置までに下げる深さ(0 = 元の位置、9 = 下げきる)、
+ *   ^ は上げきる、~ は揺らす、r は手を離す。印の間はなめらかに動く
  *   「P|」の行に x を書いた位置はパームミュート、「V|」の行は強さ 1〜9
  */
 export function fromTab(text) {
   const names = ['e', 'B', 'G', 'D', 'A', 'E'];
-  const rows = Object.fromEntries([...names, 'P', 'V'].map(n => [n, '']));
+  const rows = Object.fromEntries([...names, 'P', 'V', 'W'].map(n => [n, '']));
   let bpm = 120, unit = 16, title = '', loop = true, block = {};
   const flush = () => {
     const w = Math.max(0, ...Object.values(block).map(r => r.length));
@@ -77,7 +84,7 @@ export function fromTab(text) {
       if (k === 'loop') loop = !/^(no|off|false|0)$/i.test(v);
       return;
     }
-    if ((m = line.match(/^([eBGDAEbgdaPV])\s*[|::](.*)$/))) {
+    if ((m = line.match(/^([eBGDAEbgdaPVW])\s*[|::](.*)$/))) {
       let n = m[1];
       if (/[bgda]/.test(n)) n = n.toUpperCase();
       if (n in block) flush();
@@ -129,9 +136,24 @@ export function fromTab(text) {
     }
     close(r.length);
   });
+  const arm = [];
+  [...rows.W].forEach((ch, c) => {
+    if (ch === '-') return;
+    if (/\d/.test(ch)) arm.push([c * q, ARM_DOWN * ch / 9]);
+    else if (ch === '^') arm.push([c * q, ARM_UP]);
+    else if (ch === 'r') arm.push([c * q, null]);
+    else if (ch === '~') {
+      // 1拍あたり4往復。直前の位置を中心に揺らす
+      const base = arm.findLast(a => a[2] == null)?.[1] ?? 0;
+      if (rows.W[c - 1] !== '~') arm.push([c * q, base, 1]);
+      const n = Math.max(1, Math.round(q * 4));
+      for (let i = 0; i < n; i++) arm.push([(c + (i + .5) / n) * q, base - 0.16, 1], [(c + (i + 1) / n) * q, base + 0.06, 1]);
+      if (rows.W[c + 1] !== '~') arm.push([(c + 1) * q + 0.02, base, 1]);
+    } else throw new Error(`アームの行: 「${ch}」は使えない記号です`);
+  });
   for (const n of notes) delete n.c;
   notes.sort((a, b) => a.t - b.t || b.s - a.s);
-  return { title, bpm, beats: width * q, loop, notes };
+  return { title, bpm, beats: width * q, loop, notes, arm: arm.map(a => a.slice(0, 2)) };
 }
 
 /** スコア → 時刻順の [秒, 種類, 弦0..5, a, b, c] */
@@ -214,6 +236,14 @@ export function compile(score, bpm = score.bpm) {
     if (bent) push(total - 0.002, EV.BEND, s - 1, 0, 0.002);
     if (vib) push(total - 0.002, EV.VIB, s - 1, 0, 5);
   }
+  let armT = 0, armV = 0;
+  for (const [b, v] of score.arm ?? []) {
+    const t = b * spb;
+    if (v === null) push(t, EV.ARM, 0, 0, 0, 1);
+    else if (v !== armV) push(armT, EV.ARM, 0, v, t - armT);
+    [armT, armV] = [t, v ?? 0];
+  }
+  if (armV) push(total - 0.004, EV.ARM, 0, 0, 0.004);
   ev.forEach((e, i) => e.push(i));
   ev.sort((a, b) => a[0] - b[0] || a[6] - b[6]);
   return { events: ev.map(e => e.slice(0, 6)), length: total };

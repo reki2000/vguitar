@@ -6,7 +6,7 @@ class VGuitar extends AudioWorkletProcessor {
     this.x.vg_init(sampleRate);
     this.song = null; this.idx = 0; this.pos = 0; this.playing = false;
     this.live = [];
-    this.now = 0; this.tick = 0; this.peak = 0;
+    this.now = 0; this.tick = 0; this.busy = 0; this.span = 0; this.load = null; this.peak = 0;
     this.port.onmessage = e => this.recv(e.data);
     this.port.postMessage({ type: 'ready' });
   }
@@ -16,6 +16,7 @@ class VGuitar extends AudioWorkletProcessor {
       this.x.vg_event(4, s, 0, 0, 0); this.x.vg_event(3, s, 0, .02, 0); this.x.vg_event(5, s, 0, 5, 0);
       this.x.vg_event(1, s, .3, 0, 0);
     }
+    this.x.vg_event(8, 0, 0, .05, 0);
   }
   seek(sec) {
     this.pos = Math.max(0, Math.round(sec * sampleRate));
@@ -37,7 +38,7 @@ class VGuitar extends AudioWorkletProcessor {
     else if (m.type === 'stop') { this.playing = false; this.live = []; this.hush(); }
   }
   process(_, [out]) {
-    const n = out[0].length;
+    const n = out[0].length, t0 = Date.now();
     let i = 0;
     while (i < n) {
       while (this.live.length && this.live[0][0] <= this.now) this.fire(this.live.shift());
@@ -64,11 +65,14 @@ class VGuitar extends AudioWorkletProcessor {
       i += step; this.now += step;
       if (this.playing) this.pos += step;
     }
+    // 1ms 刻みの時計でも、1秒ぶん足せば平均はわかる
+    this.busy += Date.now() - t0; this.span += n;
+    if (this.span >= sampleRate) { this.load = this.busy / 1000 / (this.span / sampleRate); this.busy = this.span = 0; }
     this.tick += n;
     if (this.tick >= sampleRate / 40) {
       this.tick = 0;
       const viz = new Float32Array(this.x.memory.buffer, this.x.vg_viz(), 6 * 96).slice();
-      this.port.postMessage({ type: 'viz', viz, pos: this.pos / sampleRate, playing: this.playing, peak: this.peak }, [viz.buffer]);
+      this.port.postMessage({ type: 'viz', viz, arm: this.x.vg_arm(), load: this.load, pos: this.pos / sampleRate, playing: this.playing, peak: this.peak }, [viz.buffer]);
       this.peak = 0;
     }
     return true;

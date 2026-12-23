@@ -4,6 +4,7 @@ import { SONGS } from './songs.js';
 import { Engine } from './engine.js';
 import { knob } from './knob.js';
 import { drawGuitar } from './guitar.js';
+import { createStage } from './stage.js';
 
 const $ = id => document.getElementById(id);
 const engine = new Engine();
@@ -34,11 +35,12 @@ const PUN = ['ブリッジ(ハムバッカー)', 'ブリッジ片側+ミドル',
 $('five').innerHTML = [5, 4, 3, 2, 1].map(i => `<label><input type="radio" name="five" id="pu${i}" value="${i}" aria-label="${PUN[i - 1]}">${i}</label>`).join('');
 $('five').onchange = e => { setG('switch', +e.target.value); };
 const gctl = {};
+let stage = null;
 function setG(key, v) {
   const d = GUITAR.find(g => g.key === key);
   state.guitar[key] = v;
   engine.param(0, d.p, v);
-  paintGuitar(); touched();
+  paintGuitar(); touched(); stage?.sync();
 }
 function paintGuitar() {
   const n = state.guitar.switch;
@@ -75,7 +77,7 @@ for (const u of UNITS) {
   };
   back.onclick = () => move(-1, back);
   fwd.onclick = () => move(1, fwd);
-  foot.onclick = () => { const f = state.fx[u.id]; f.on = !f.on; engine.param(u.unit, 0, +f.on); paintPedals(); touched(); };
+  foot.onclick = () => { const f = state.fx[u.id]; f.on = !f.on; engine.param(u.unit, 0, +f.on); paintPedals(); touched(); stage?.sync(); };
   pedals[u.id] = { el, back, fwd, foot, ks };
 }
 function paintPedals() {
@@ -115,7 +117,7 @@ function usePreset(id) {
   state = structuredClone(src);
   state.guitar.master = vol; // 部屋の音量はプリセットで変えない
   current = id;
-  listPresets(); paintAll(); persist();
+  listPresets(); paintAll(); persist(); stage?.sync();
 }
 $('preset').onchange = e => usePreset(e.target.value);
 $('save').onclick = () => { $('saveBox').hidden = false; $('pname').value = current.startsWith('u:') ? current.slice(2) : ''; $('pname').focus(); };
@@ -207,6 +209,27 @@ addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files[0]) open(e.dataTransfer.files[0]); });
 
 // ───────── その場で弾く ─────────
+{
+  const tip = $('arm'), DOWN = -1.6, UP = .4;
+  let y = null;
+  const set = mm => engine.arm(Math.min(UP, Math.max(DOWN, mm)));
+  const free = () => { if (y != null) { y = null; engine.armRelease(); } };
+  tip.addEventListener('pointerdown', e => { e.stopPropagation(); wake(); y = e.clientY; tip.setPointerCapture(e.pointerId); });
+  tip.addEventListener('pointermove', e => { if (y != null) set(-(e.clientY - y) / 60); });
+  tip.addEventListener('pointerup', free); tip.addEventListener('pointercancel', free);
+  // 押している間だけ効く。つまみにいるときは矢印、どこでも - と ^(=)キー
+  let key = null;
+  addEventListener('keydown', e => {
+    const at = e.target === tip, typing = e.target.closest?.('input:not([type=range]):not([type=checkbox]):not([type=radio]),textarea,select');
+    const to = { Minus: -1.1, Equal: UP, ...(at && { ArrowDown: -1.1, ArrowUp: UP }) }[e.code];
+    if (to == null || typing || e.ctrlKey || e.metaKey || e.altKey) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    wake(); key = e.code; engine.arm(to, .12);
+  });
+  addEventListener('keyup', e => { if (e.code === key) { key = null; engine.armRelease(); } });
+  addEventListener('blur', () => { free(); if (key) { key = null; engine.armRelease(); } });
+}
 let held = null;
 $('neck').addEventListener('pointerdown', e => {
   if (e.pointerType === 'mouse' && e.button) return;
@@ -232,9 +255,9 @@ const KEYS = new Map(ROWS.flatMap(([r, s]) => r.split(' ').map((c, f) => [c, { s
 const down = new Map(); // 弦 → いま鳴らしているキー
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.target.closest?.('input:not([type=range]):not([type=checkbox]):not([type=radio]),textarea,select')) return;
-  if (e.code === 'Space' && !e.target.closest?.('button,summary,input')) { e.preventDefault(); toggle(); return; }
+  if (e.code === 'Space' && !stage?.isOpen && !e.target.closest?.('button,summary,input')) { e.preventDefault(); toggle(); return; }
   const k = KEYS.get(e.code);
-  if (!k) return;
+  if (!k || stage?.isOpen) return;
   wake(); down.set(k.s, e.code); engine.noteOn(k.s, k.f, .75);
 });
 addEventListener('keyup', e => { const k = KEYS.get(e.code); if (k && down.get(k.s) === e.code) { down.delete(k.s); engine.noteOff(k.s); } });
@@ -254,6 +277,7 @@ if (navigator.requestMIDIAccess) {
           on.set(a, g.s); if (g.f) hand += (g.f - hand) * .3;
           engine.noteOn(g.s, g.f, b / 127);
         } else if (c === 8 || c === 9) { const s = on.get(a); if (s) { on.delete(a); engine.noteOff(s); } }
+        else if (c === 11 && a === 1) b ? engine.arm(-1.6 * b / 127) : engine.armRelease(); // モジュレーションホイール
         else if (c === 14) for (const s of on.values()) engine.bend(s, ((b * 128 + a) - 8192) / 4096);
       };
       const bind = () => { let n = 0; for (const i of m.inputs.values()) { i.onmidimessage = recv; n++; } return n; };
@@ -265,7 +289,9 @@ if (navigator.requestMIDIAccess) {
 
 engine.addEventListener('viz', e => {
   const m = e.detail;
+  if (stage?.isOpen) return;
   guitar.update(m.viz);
+  guitar.arm(m.arm);
   if (m.playing && !seeking) $('pos').value = m.pos;
 });
 
@@ -275,6 +301,14 @@ $('loop').checked = mem.loop !== false; engine.loop = $('loop').checked;
 $('text').value = typeof mem.text === 'string' && mem.text ? mem.text : SONGS[0].text;
 $('song').value = SONGS[mem.song] && SONGS[mem.song].text === $('text').value ? mem.song : $('text').value === SONGS[0].text ? 0 : 'own';
 if (!loadText($('text').value, mem.bpm > 0 ? { bpm: Math.min(400, Math.max(20, mem.bpm)) } : {})) { $('text').value = SONGS[0].text; $('song').value = 0; loadText(SONGS[0].text); }
+
+stage = createStage({
+  engine, wake, usePreset,
+  state: () => state, presets: () => $('preset'), preset: () => $('preset').value,
+  setSwitch: v => setG('switch', v), toggleFx: id => pedals[id].foot.click(),
+  onClose: () => $('perform').focus(),
+});
+$('perform').onclick = () => { if (engine.playing) { engine.stop(); paintPlay(); } stage.open(); wake(); };
 
 /** 他のスクリプトから演奏データを渡す窓口 */
 window.vguitar = {

@@ -32,12 +32,39 @@ pub mod g {
 #[derive(Default)]
 struct Bridge { y: f64, v: f64 }
 
+/// アーム。握っている間は手の動きに従い、離すとトレモロユニットのバネで揺れながら戻る
+#[derive(Default)]
+struct Arm { x: f64, v: f64, goal: f64, to: f64, step: f64, free: bool }
+
+pub const ARM_DOWN: f64 = -1.6e-3;
+pub const ARM_UP: f64 = 0.4e-3;
+
+impl Arm {
+    fn set(&mut self, to: f64, ramp: f64, free: bool) {
+        self.free = free;
+        self.to = if free { 0.0 } else { to.clamp(ARM_DOWN, ARM_UP) };
+        if free { self.goal = 0.0; }
+        self.step = (self.to - self.goal).abs() / ramp.max(0.004);
+    }
+    #[inline]
+    fn tick(&mut self, dt: f64) -> f64 {
+        let d = self.to - self.goal;
+        self.goal += d.clamp(-self.step * dt, self.step * dt);
+        let (f, z) = if self.free { (24.0, 0.1) } else { (45.0, 1.0) };
+        let w = 2.0 * std::f64::consts::PI * f;
+        self.v += dt * (w * w * (self.goal - self.x) - 2.0 * z * w * self.v);
+        self.x += dt * self.v;
+        self.x
+    }
+}
+
 struct Unit { fx: Box<dyn Fx>, p: [f32; 8], mix: f32 }
 
 pub struct Engine {
     sr: f64,
     pub strings: Vec<GString>,
     bridge: Bridge,
+    arm: Arm,
     pub circuit: Circuit,
     flux: [[f64; COILS]; 6],
     units: Vec<Unit>,
@@ -66,6 +93,7 @@ impl Engine {
             sr,
             strings: (0..6).map(|i| GString::new(i, sr)).collect(),
             bridge: Bridge::default(),
+            arm: Arm::default(),
             circuit: Circuit::new(sr),
             flux: [[0.0; COILS]; 6],
             units: fx.into_iter().map(|mut fx| { let p = [0.0; 8]; fx.set(f, &p); Unit { fx, p, mix: 0.0 } }).collect(),
@@ -82,6 +110,7 @@ impl Engine {
     pub fn reset(&mut self) {
         for s in &mut self.strings { s.reset(); }
         self.bridge = Bridge::default();
+        self.arm = Arm::default();
         for i in 0..6 { self.flux[i] = std::array::from_fn(|c| self.flux_of(i, c)); }
     }
 
@@ -136,6 +165,8 @@ impl Engine {
             5 => st.set_vibrato(a, b),
             6 => st.touch(a),
             7 => st.lift(),
+            // アーム: a = サドルの移動 [mm], b = かける時間 [秒], c > 0 なら手を離す(弦番号は使わない)
+            8 => self.arm.set(a * 1e-3, b, c > 0.0),
             _ => {}
         }
     }
@@ -163,10 +194,11 @@ impl Engine {
             let mut e = [0.0; COILS];
             let y0 = self.bridge.y;
             let y1 = y0 + self.bridge.v * dt;
+            let arm = self.arm.tick(dt);
             let mut f = 0.0;
             for s in 0..6 {
                 if self.strings[s].asleep { continue; }
-                f += self.strings[s].advance(y0, y1);
+                f += self.strings[s].advance(arm, y0, y1);
                 for c in 0..COILS {
                     let p = self.flux_of(s, c);
                     e[c] -= (p - self.flux[s][c]) * self.sr * TURNS;
@@ -236,4 +268,6 @@ fn eng() -> &'static mut Engine { unsafe { &mut *ENGINE } }
 #[no_mangle] pub extern "C" fn vg_reset() { eng().reset() }
 #[no_mangle] pub extern "C" fn vg_out(ch: usize) -> *const f32 { eng().out[ch & 1].as_ptr() }
 #[no_mangle] pub extern "C" fn vg_di() -> *const f32 { eng().di.as_ptr() }
+/// アームの現在位置 [mm]
+#[no_mangle] pub extern "C" fn vg_arm() -> f64 { eng().arm.x * 1e3 }
 #[no_mangle] pub extern "C" fn vg_viz() -> *const f32 { eng().update_viz(); eng().viz.as_ptr() }

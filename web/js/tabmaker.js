@@ -3,7 +3,7 @@ import { OPEN, FRETS } from './score.js';
 
 const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 export const pitch = n => { const [, l, a, o] = n.match(/^([A-G])([#b]?)(\d)$/); return PC[l] + (a === '#' ? 1 : a === 'b' ? -1 : 0) + (+o + 1) * 12; };
-const ROW = ['e', 'B', 'G', 'D', 'A', 'E', 'P'];
+const ROW = ['e', 'B', 'G', 'D', 'A', 'E', 'P', 'W'];
 
 // 6弦→1弦のフレット。x は弾かない
 export const CHORDS = {
@@ -21,6 +21,7 @@ class Clash extends Error {}
 
 /**
  * o: { title, bpm, bar: 1小節の刻み数, unit: 刻みの細かさ(16 = 16分音符), parts: [part, …] }
+ * arm: アームの行(W|)を刻み単位で書いた文字列。空白と | は無視
  * part は次のどちらか
  *  - { notes: 'A4/4 3.7b9/2~ r/4', pos, max, ring, power }  音名か「弦.フレット」/長さ。
  *      前に h p s(ハンマリング・プリング・スライド)、後ろに ~(ビブラート) *(パームミュート)
@@ -35,7 +36,7 @@ export function tab(o) {
   throw new Error(`${o.title}: 同じ弦の音がぶつかって譜面にできない`);
 }
 
-function build({ title, bpm, bar = 16, unit = 16, parts }, k) {
+function build({ title, bpm, bar = 16, unit = 16, parts, arm }, k) {
   const cells = ROW.map(() => []);
   const digit = c => c >= '0' && c <= '9';
   const free = (s, at, t) => {
@@ -109,6 +110,10 @@ function build({ title, bpm, bar = 16, unit = 16, parts }, k) {
     if (at % bar) throw new Error(`小節に収まらない(${at} / ${bar})`);
     len = Math.max(len, at);
   }
+  if (arm) [...arm.replace(/[\s|]/g, '')].forEach((ch, i) => {
+    if (ch === '-') return;
+    for (let j = 0; j < (ch === '~' ? k : 1); j++) cells[7][i * k + j] = ch;
+  });
   for (const [s, c] of stops) if (c < len * k && !cells[s - 1][c]) cells[s - 1][c] = '.';
 
   const w = bar * k, per = w > 34 ? 1 : 2, lines = [];

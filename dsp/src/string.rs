@@ -376,8 +376,8 @@ impl GString {
         self.palm_to = a.clamp(0.0, 1.0);
     }
 
-    /// 1出力サンプル進める。yb0→yb1 はブリッジの変位。戻り値は弦がブリッジを引く力 [N]
-    pub fn advance(&mut self, yb0: f64, yb1: f64) -> f64 {
+    /// 1出力サンプル進める。arm はアームによるサドルの前後移動 [m](正で弦が伸びる)。yb0→yb1 はブリッジの変位。戻り値は弦がブリッジを引く力 [N]
+    pub fn advance(&mut self, arm: f64, yb0: f64, yb1: f64) -> f64 {
         let dt = self.k * self.os as f64;
         // --- 演奏者の動き
         if self.bend != self.bend_to {
@@ -421,7 +421,9 @@ impl GString {
         }
         // 正弦ビブラートは張力を上げる方向だけに効く
         let vib = self.vib_d * 0.5 * (1.0 - (2.0 * PI * self.vib_ph).cos());
-        let c2 = (self.c2_rest * 2f64.powf((self.bend + vib) / 6.0) + self.stretch).min(self.c2_max);
+        // 同じ移動量でも、芯線が太く張力の低い弦ほど音程が大きく動く。下げきると弦はたるむ
+        let slack = self.ea * arm / (self.len * self.rho);
+        let c2 = (self.c2_rest * 2f64.powf((self.bend + vib) / 6.0) + slack + self.stretch).clamp(0.03 * self.c2_rest, self.c2_max);
 
         let mut y = [0.0; COILS];
         for s in 0..self.os {
@@ -441,7 +443,8 @@ impl GString {
             let e = self.w.iter().fold(0.0f64, |a, b| a.max(b.abs()));
             if e < 1e-12 && self.level >= if self.finger == Finger::Press { 1.0 } else { 0.0 } {
                 self.w.iter_mut().for_each(|v| *v = 0.0);
-                self.asleep = self.damp_t <= 0.0;
+                // 止めたまま待つ弦は、次に弾かれるまで計算を休む
+                self.asleep = self.damp_t <= 0.0 || self.damp_t > 10.0;
             }
         }
         let n = self.n + 1;

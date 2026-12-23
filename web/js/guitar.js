@@ -27,8 +27,9 @@ export function drawGuitar(host) {
     ${single(162, 'n')}${single(98.4, 'm')}${hb}
     <rect x="${bx - 6}" y="${top - 4}" width="54" height="${bot - top + 8}" rx="4" fill="#aeb4b8"/>
     ${[1, 2, 3, 4, 5, 6].map(s => `<rect x="${bx - 2}" y="${stringY(s) - 7}" width="38" height="14" rx="3" fill="#dfe3e5"/>`).join('')}
-  </svg><canvas></canvas><div class="pick" title="ピック位置"></div>`;
-  const svg = host.querySelector('svg'), cv = host.querySelector('canvas'), pick = host.querySelector('.pick');
+  </svg><canvas></canvas><div class="pick" title="ピック位置"></div><div class="arm"><b></b><i id="arm" role="slider" tabindex="0" aria-label="アーム" aria-valuemin="-1.6" aria-valuemax="0.4" aria-valuenow="0"></i></div>`;
+  const svg = host.querySelector('svg'), cv = host.querySelector('canvas'), pick = host.querySelector('.pick'), arm = host.querySelector('.arm');
+  let armAt = null;
   const g = cv.getContext('2d');
   let last = null;
   const env = new Float32Array(6 * 96);
@@ -76,6 +77,14 @@ export function drawGuitar(host) {
       return { s, f: Math.ceil(12 * Math.log2(648 / (648 - mm))), body: false };
     },
     pickups(on) { for (const p of host.querySelectorAll('.pu')) p.classList.toggle('on', on.includes(p.dataset.pu)); },
+    /** サドルの移動量 [mm] に合わせてアームの絵を傾ける */
+    arm(mm) {
+      const v = Math.round(mm * 100) / 100;
+      if (v === armAt) return;
+      armAt = v;
+      arm.style.setProperty('--r', `${-v * 5}deg`);
+      arm.lastChild.setAttribute('aria-valuenow', v);
+    },
     pickPos(mm) { pick.style.left = `${mx(648 - mm) / W * 100}%`; },
   };
 }
