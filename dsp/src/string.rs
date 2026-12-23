@@ -443,7 +443,8 @@ impl GString {
             let e = self.w.iter().fold(0.0f64, |a, b| a.max(b.abs()));
             if e < 1e-12 && self.level >= if self.finger == Finger::Press { 1.0 } else { 0.0 } {
                 self.w.iter_mut().for_each(|v| *v = 0.0);
-                self.asleep = self.damp_t <= 0.0;
+                // 止めたまま待つ弦は、次に弾かれるまで計算を休む
+                self.asleep = self.damp_t <= 0.0 || self.damp_t > 10.0;
             }
         }
         let n = self.n + 1;

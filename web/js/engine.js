@@ -14,6 +14,8 @@ export class Engine extends EventTarget {
   }
   async #init() {
     if (!window.AudioWorkletNode) throw new Error('このブラウザは AudioWorklet に対応していません(https か localhost で開く必要があります)');
+    // iPhone の消音スイッチが入っていても鳴らす(対応するSafariのみ)
+    if (navigator.audioSession) try { navigator.audioSession.type = 'playback'; } catch { /* 使えなければ既定のまま */ }
     this.ctx ??= new AudioContext({ latencyHint: 'interactive', sampleRate: 48000 });
     this.ctx.resume();
     const res = await fetch(new URL('../engine.wasm', import.meta.url));
@@ -61,6 +63,23 @@ export class Engine extends EventTarget {
   }
   slideTo(string, fret) { this.#send({ type: 'live', events: [[0, EV.PRESS, string - 1, fret, 0.05, 0.004]] }); }
   noteOff(string) { this.#send({ type: 'live', events: [[0, EV.DAMP, string - 1, 0.25, 0, 0]] }); }
+  /** 音を出さずに左手だけ動かす。shape は6弦→1弦のフレット、null は弾かない弦。shape 自体が null なら全弦ミュート */
+  fretChord(shape) {
+    const events = [];
+    for (let s = 0; s < 6; s++) {
+      const f = shape?.[5 - s] ?? null;
+      events.push(f === null ? [0, EV.DAMP, s, 1e6, 0, 0] : f === 0 ? [0, EV.LIFT, s, 0, 0, 0] : [0, EV.PRESS, s, f, 0, 0.008]);
+    }
+    this.#send({ type: 'live', events });
+  }
+  /** 右手だけ動かす。list: [[遅れ秒, 弦1..6, 強さ(符号が方向), ブリッジからの距離m], …] */
+  pluck(list) { this.#send({ type: 'live', events: list.map(([t, s, v, x]) => [t, EV.PICK, s - 1, v, x, 0]) }); }
+  palm(a) { this.#send({ type: 'live', events: [0, 1, 2, 3, 4, 5].map(s => [0, EV.PALM, s, a, 0, 0]) }); }
+  /** 両手を離して音を止める */
+  rest() { this.palm(0); this.#send({ type: 'live', events: [0, 1, 2, 3, 4, 5].map(s => [0, EV.DAMP, s, 0.3, 0, 0]) }); }
+  /** ブラウザが申告する出力の遅れ [秒]。画面が触れたのを伝えるまでの時間は含まない */
+  get latency() { return (this.ctx?.baseLatency || 0) + (this.ctx?.outputLatency || 0); }
+
   /** アーム。mm はサドルの移動量(-1.6 で最も下げる、+0.4 で最も上げる) */
   arm(mm, sec = 0.015) { this.#send({ type: 'live', events: [[0, EV.ARM, 0, mm, sec, 0]] }); }
   armRelease() { this.#send({ type: 'live', events: [[0, EV.ARM, 0, 0, 0, 1]] }); }
