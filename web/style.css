@@ -18,7 +18,7 @@ header{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;padding:14px
 .box{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px clamp(16px,3vw,40px) 18px;background:var(--deep)}
 #shareBox label,#shareBox textarea{flex:1 0 100%}#shareBox textarea{background:var(--bg)}
 
-.scroll{overflow-x:auto}
+.scroll{overflow-x:auto;overflow-y:hidden}
 #neck{position:relative;min-width:900px;touch-action:pan-x;cursor:pointer;user-select:none;-webkit-user-select:none}
 #neck svg{display:block;width:100%;margin-bottom:-1px}
 #neck canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
