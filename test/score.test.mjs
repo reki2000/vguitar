@@ -93,3 +93,14 @@ test('TABの組み立ては、弦の衝突や小節の過不足を見逃さな�
   // 隣り合う 1 と 2 を 12 と読み違えない
   assert.deepEqual(parseScore(t('1.1/1 1.2/1 1.12/1 1.1/13')).notes.map(n => n.f), [1, 2, 12, 1]);
 });
+
+test('アームの行と arm の指定', () => {
+  const p = parseScore('bpm:60\ne|5---------------|\nW|0---9--r--~~----|');
+  assert.deepEqual(p.arm.slice(0, 3), [[0, 0], [1, -1.6], [1.75, null]].map(([t, v]) => [t, v === 0 ? p.arm[0][1] : v]));
+  assert.ok(p.arm.slice(3).every(a => a[1] >= -.2 && a[1] <= .1));
+  const ev = compile(p).events.filter(e => e[1] === EV.ARM);
+  assert.deepEqual(ev[0], [0, EV.ARM, 0, -1.6, 1, 0]);
+  assert.equal(ev[1][5], 1);
+  assert.throws(() => parseScore('{"notes":[],"arm":[[0,"x"]]}'), /arm/);
+  assert.equal(parseScore('{"notes":[],"arm":[[1,-9]]}').arm[0][1], -1.6);
+});

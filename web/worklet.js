@@ -16,6 +16,7 @@ class VGuitar extends AudioWorkletProcessor {
       this.x.vg_event(4, s, 0, 0, 0); this.x.vg_event(3, s, 0, .02, 0); this.x.vg_event(5, s, 0, 5, 0);
       this.x.vg_event(1, s, .3, 0, 0);
     }
+    this.x.vg_event(8, 0, 0, .05, 0);
   }
   seek(sec) {
     this.pos = Math.max(0, Math.round(sec * sampleRate));
@@ -68,7 +69,7 @@ class VGuitar extends AudioWorkletProcessor {
     if (this.tick >= sampleRate / 40) {
       this.tick = 0;
       const viz = new Float32Array(this.x.memory.buffer, this.x.vg_viz(), 6 * 96).slice();
-      this.port.postMessage({ type: 'viz', viz, pos: this.pos / sampleRate, playing: this.playing, peak: this.peak }, [viz.buffer]);
+      this.port.postMessage({ type: 'viz', viz, arm: this.x.vg_arm(), pos: this.pos / sampleRate, playing: this.playing, peak: this.peak }, [viz.buffer]);
       this.peak = 0;
     }
     return true;

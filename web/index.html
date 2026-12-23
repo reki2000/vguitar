@@ -51,9 +51,9 @@
         <textarea id="text" rows="10" spellcheck="false" wrap="off"></textarea>
         <div class="row"><button type="button" id="load">このデータを使う</button><span id="info"></span></div>
         <details><summary>書き方と弾き方</summary>
-          <p>TABは1文字が16分音符。<code>5h7</code> ハンマリング、<code>7p5</code> プリング、<code>5/7</code> スライド、<code>7b9r7</code> チョーキングと戻し、<code>~</code> ビブラート、<code>&lt;12&gt;</code> ハーモニクス、<code>x</code> ブラッシング、<code>.</code> 音を止める。<code>P|</code> の行の <code>x</code> はパームミュート、<code>V|</code> の行の1〜9は強さ。</p>
+          <p>TABは1文字が16分音符。<code>5h7</code> ハンマリング、<code>7p5</code> プリング、<code>5/7</code> スライド、<code>7b9r7</code> チョーキングと戻し、<code>~</code> ビブラート、<code>&lt;12&gt;</code> ハーモニクス、<code>x</code> ブラッシング、<code>.</code> 音を止める。<code>P|</code> の行の <code>x</code> はパームミュート、<code>V|</code> の行の1〜9は強さ。<code>W|</code> の行はアームで、0〜9が下げる深さ、<code>^</code> 上げる、<code>~</code> 揺らす、<code>r</code> 手を離す。</p>
           <p>JSONは <code>{"bpm":120,"notes":[{"t":0,"s":6,"f":3,"d":1,"v":0.8,"how":"pick"}]}</code>。<code>t</code> と <code>d</code> は拍、<code>s</code> は弦、<code>f</code> はフレット。</p>
-          <p>指板を押すとその場で鳴る。押したまま横に動かすとスライド、縦でチョーキング。パソコンのキーは下の段から6・5・4・3弦の0〜9フレット、スペースで再生と停止。</p>
+          <p>指板を押すとその場で鳴る。押したまま横に動かすとスライド、縦でチョーキング。パソコンのキーは下の段から6・5・4・3弦の0〜9フレット、スペースで再生と停止。アームは先をつかんで上下に動かすか、<code>-</code> キー(下げる)と、その右のキー(上げる)。離すと戻る。</p>
         </details>
       </div>
       <div class="controls">

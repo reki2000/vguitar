@@ -207,6 +207,27 @@ addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files[0]) open(e.dataTransfer.files[0]); });
 
 // ───────── その場で弾く ─────────
+{
+  const tip = $('arm'), DOWN = -1.6, UP = .4;
+  let y = null;
+  const set = mm => engine.arm(Math.min(UP, Math.max(DOWN, mm)));
+  const free = () => { if (y != null) { y = null; engine.armRelease(); } };
+  tip.addEventListener('pointerdown', e => { e.stopPropagation(); wake(); y = e.clientY; tip.setPointerCapture(e.pointerId); });
+  tip.addEventListener('pointermove', e => { if (y != null) set(-(e.clientY - y) / 60); });
+  tip.addEventListener('pointerup', free); tip.addEventListener('pointercancel', free);
+  // 押している間だけ効く。つまみにいるときは矢印、どこでも - と ^(=)キー
+  let key = null;
+  addEventListener('keydown', e => {
+    const at = e.target === tip, typing = e.target.closest?.('input:not([type=range]):not([type=checkbox]):not([type=radio]),textarea,select');
+    const to = { Minus: -1.1, Equal: UP, ...(at && { ArrowDown: -1.1, ArrowUp: UP }) }[e.code];
+    if (to == null || typing || e.ctrlKey || e.metaKey || e.altKey) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    wake(); key = e.code; engine.arm(to, .12);
+  });
+  addEventListener('keyup', e => { if (e.code === key) { key = null; engine.armRelease(); } });
+  addEventListener('blur', () => { free(); if (key) { key = null; engine.armRelease(); } });
+}
 let held = null;
 $('neck').addEventListener('pointerdown', e => {
   if (e.pointerType === 'mouse' && e.button) return;
@@ -254,6 +275,7 @@ if (navigator.requestMIDIAccess) {
           on.set(a, g.s); if (g.f) hand += (g.f - hand) * .3;
           engine.noteOn(g.s, g.f, b / 127);
         } else if (c === 8 || c === 9) { const s = on.get(a); if (s) { on.delete(a); engine.noteOff(s); } }
+        else if (c === 11 && a === 1) b ? engine.arm(-1.6 * b / 127) : engine.armRelease(); // モジュレーションホイール
         else if (c === 14) for (const s of on.values()) engine.bend(s, ((b * 128 + a) - 8192) / 4096);
       };
       const bind = () => { let n = 0; for (const i of m.inputs.values()) { i.onmidimessage = recv; n++; } return n; };
@@ -266,6 +288,7 @@ if (navigator.requestMIDIAccess) {
 engine.addEventListener('viz', e => {
   const m = e.detail;
   guitar.update(m.viz);
+  guitar.arm(m.arm);
   if (m.playing && !seeking) $('pos').value = m.pos;
 });
 

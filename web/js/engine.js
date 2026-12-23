@@ -61,5 +61,8 @@ export class Engine extends EventTarget {
   }
   slideTo(string, fret) { this.#send({ type: 'live', events: [[0, EV.PRESS, string - 1, fret, 0.05, 0.004]] }); }
   noteOff(string) { this.#send({ type: 'live', events: [[0, EV.DAMP, string - 1, 0.25, 0, 0]] }); }
+  /** アーム。mm はサドルの移動量(-1.6 で最も下げる、+0.4 で最も上げる) */
+  arm(mm, sec = 0.015) { this.#send({ type: 'live', events: [[0, EV.ARM, 0, mm, sec, 0]] }); }
+  armRelease() { this.#send({ type: 'live', events: [[0, EV.ARM, 0, 0, 0, 1]] }); }
   bend(string, semis) { this.#send({ type: 'live', events: [[0, EV.BEND, string - 1, semis, 0.02, 0]] }); }
 }

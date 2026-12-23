@@ -193,6 +193,29 @@ fn hum_cancels_in_humbucker() {
     assert!(v[0] < 0.05 * v[2] && v[1] < 0.2 * v[2] && v[3] < 0.2 * v[2]);
 }
 
+#[test]
+fn arm_dives_each_string_by_its_own_stiffness_and_returns() {
+    let mut drops = vec![];
+    for s in 0..6 {
+        let g = &GAUGES[s];
+        let mut e = note(s, 0.0, 0.4);
+        e.event(8, 0, -0.4, 0.1, 0.0);
+        run(&mut e, 0.3);
+        // 張力の減り ΔT = EA·d/L から期待される音程
+        let (t, ea) = (4.0 * SCALE * SCALE * g.f0 * g.f0 * g.rho, 2.0e11 * std::f64::consts::PI * g.core * g.core / 4.0);
+        let want = 600.0 * (1.0 - ea * 0.4e-3 / SCALE / t).log2();
+        let off = pitch(&run(&mut e, 0.5), g.f0 * 2f64.powf(want / 1200.0));
+        println!("arm string {}: {want:.0} cents, off by {off}", s + 1);
+        assert!(off.abs() <= 10.0);
+        drops.push(want);
+        e.event(8, 0, 0.0, 0.0, 1.0);
+        run(&mut e, 0.6);
+        let back = pitch(&run(&mut e, 0.4), g.f0);
+        assert!(back.abs() <= 4.0, "string {} returned {back} cents off", s + 1);
+    }
+    assert!(drops[2] < 2.0 * drops[0], "plain G dives furthest");
+}
+
 /// 乱打しても発散しない
 #[test]
 fn survives_abuse() {
@@ -202,7 +225,7 @@ fn survives_abuse() {
     let mut rnd = || { r = r.wrapping_mul(1664525).wrapping_add(1013904223); (r >> 8) as f64 / (1u32 << 24) as f64 };
     for _ in 0..4000 {
         let s = (rnd() * 6.0) as usize;
-        let ty = (rnd() * 8.0) as usize;
+        let ty = (rnd() * 9.0) as usize;
         let (a, b, c) = match ty {
             0 => ((rnd() * 23.0).floor(), if rnd() < 0.5 { 0.05 } else { 0.0 }, 0.002 + rnd() * 0.01),
             1 => (0.2, 0.0, 0.0),
@@ -210,6 +233,7 @@ fn survives_abuse() {
             3 => (rnd() * 8.0 - 4.0, 0.05, 0.0),
             4 => (rnd(), 0.0, 0.0),
             5 => (rnd() * 2.0, 6.0, 0.0),
+            8 => (rnd() * 4.0 - 2.5, rnd() * 0.1, if rnd() < 0.3 { 1.0 } else { 0.0 }),
             _ => (rnd() * 22.0, 0.0, 0.0),
         };
         e.event(ty, s, a, b, c);
