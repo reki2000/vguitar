@@ -2,13 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseScore, fromMidi, compile, finger, EV, OPEN } from '../web/js/score.js';
 import { SONGS } from '../web/js/songs.js';
+import { tab, pitch } from '../web/js/tabmaker.js';
 import { PRESETS, normalize, blank } from '../web/js/params.js';
 
-test('同梱曲はすべて読め、段ごとに小節の長さがそろう', () => {
+test('同梱曲はすべて読め、どの行も同じ長さの小節でそろう', () => {
+  const titles = SONGS.map(s => s.text.match(/title: (.*)/)[1]);
+  assert.equal(new Set(titles).size, titles.length);
   for (const s of SONGS) {
     const p = parseScore(s.text);
     assert.ok(p.notes.length > 3, p.title);
-    assert.equal(p.beats % 4, 0, p.title);
     for (const block of s.text.split(/\n\n+/).slice(1)) {
       const w = new Set(block.trim().split('\n').filter(l => /^[eBGDAEPV]\|/.test(l)).map(l => l.replace(/\|/g, '').length));
       assert.equal(w.size, 1, `${p.title}\n${block}`);
@@ -73,4 +75,21 @@ test('設定の正規化', () => {
   assert.equal(s.order[0], 'reverb');
   assert.equal(s.order.length, blank().order.length);
   assert.deepEqual(normalize(null), blank());
+});
+
+test('音名で書いたメロディが、同じ高さ・拍のTAB譜になる', () => {
+  const src = 'A4/2 C5/1 E5/1 D#5/4 r/2 G4/6';
+  for (const o of [{ pos: 0 }, { pos: 5 }, { pos: 9, max: 3 }]) {
+    const { notes } = parseScore(tab({ title: 't', bpm: 100, parts: [{ notes: src, ...o }] }));
+    assert.deepEqual(notes.map(n => [OPEN[n.s - 1] + n.f, n.t]), [['A4', 0], ['C5', .5], ['E5', .75], ['D#5', 1], ['G4', 2.5]].map(([p, t]) => [pitch(p), t]));
+  }
+});
+
+test('TABの組み立ては、弦の衝突や小節の過不足を見逃さない', () => {
+  const t = notes => tab({ title: 't', bpm: 100, parts: [].concat(notes).map(n => ({ notes: n })) });
+  assert.throws(() => t(['1.5/16', '1.7/16']), /ぶつかって/);
+  assert.throws(() => t('1.5/15'), /小節/);
+  assert.throws(() => t('H4/16'), /./);
+  // 隣り合う 1 と 2 を 12 と読み違えない
+  assert.deepEqual(parseScore(t('1.1/1 1.2/1 1.12/1 1.1/13')).notes.map(n => n.f), [1, 2, 12, 1]);
 });

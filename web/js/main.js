@@ -157,7 +157,11 @@ function loadText(text, opt) {
     loadScore(s, opt); persist(); return s;
   } catch (e) { say(`演奏データを読めません: ${e.message}`); return null; }
 }
-$('song').replaceChildren(...SONGS.map((s, i) => new Option(s.text.match(/title: (.*)/)[1], i)), new Option('自分のデータ', 'own'));
+{
+  const cats = new Map();
+  SONGS.forEach((s, i) => cats.set(s.cat, [...(cats.get(s.cat) ?? []), new Option(s.text.match(/title: (.*)/)[1], i)]));
+  $('song').replaceChildren(...[...cats].map(([c, os]) => { const g = document.createElement('optgroup'); g.label = c; g.append(...os); return g; }), new Option('自分のデータ', 'own'));
+}
 $('song').onchange = e => {
   const s = SONGS[e.target.value];
   if (!s) return;
