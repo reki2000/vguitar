@@ -70,7 +70,8 @@ export function knob({ name, value, def, min = 0, max = 1, step = 0, toggle, cho
   };
   dial.onpointercancel = () => { y = null; };
   dial.ondblclick = () => move(def);
-  dial.addEventListener('wheel', e => { e.preventDefault(); move(raw - Math.sign(e.deltaY) * Math.max(step, (max - min) / 50)); }, { passive: false });
+  dial.addEventListener('wheel', e => { if (document.activeElement !== dial) return; e.preventDefault(); // 選んでいないときは画面のスクロールにゆずる
+    move(raw - Math.sign(e.deltaY) * Math.max(step, (max - min) / 50)); }, { passive: false });
   dial.onkeydown = e => {
     const s = Math.max(step, (max - min) / 50);
     const v = { ArrowUp: value + s, ArrowRight: value + s, ArrowDown: value - s, ArrowLeft: value - s, Home: min, End: max, PageUp: value + 5 * s, PageDown: value - 5 * s }[e.key];

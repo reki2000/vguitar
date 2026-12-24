@@ -45,7 +45,7 @@ export function createStage({ engine, presets, usePreset, preset, setSwitch, tog
   let latch = typeof mem.latch === 'boolean' ? mem.latch : (navigator.maxTouchPoints ?? 0) < 2;
   let mode = MODES.some(m => m[0] === mem.mode) ? mem.mode : 'chord';
   let openStrings = mem.open !== false;
-  let place = int(mem.place, 0, FRETS, 0), neck = int(mem.neck, 1, FRETS, 1), page = 0;
+  let place = int(mem.place, 0, FRETS, 0), neck = int(mem.neck, 1, FRETS, 1);
   const lead = {
     root: ROOTS.includes(mem.lead?.root) ? mem.lead.root : 'A',
     scale: Object.hasOwn(SCALES, mem.lead?.scale ?? '') ? mem.lead.scale : 'minorPenta',
@@ -62,7 +62,6 @@ export function createStage({ engine, presets, usePreset, preset, setSwitch, tog
       <button type="button" class="s-close" aria-label="閉じる">×</button>
       <div class="s-mode" role="group" aria-label="左手">${MODES.map(([m, n]) => `<button type="button" data-m="${m}">${n}</button>`).join('')}</div>
       ${roots('s-key', 'only-chord', 'キー', true)}
-      <button type="button" class="s-page only-chord">テンション</button>
       <button type="button" class="s-latch only-chord">保つ</button>
       <button type="button" class="s-edit only-chord">編集</button>
       <button type="button" class="s-open only-fret">開放弦</button>
@@ -207,9 +206,10 @@ export function createStage({ engine, presets, usePreset, preset, setSwitch, tog
     else lead.base = Math.max(1, f);
     paintPosition(); save();
   }
-  const shown = () => editing ? sel : now >= 0 ? now : latched >= 0 ? latched : page * 8;
+  const shown = () => editing ? sel : now >= 0 ? now : latched >= 0 ? latched : 0;
   function paintPosition() {
     if (mode === 'chord') {
+      paintPads();
       const v = shapeOf(shown()), fr = v.filter(f => f !== null);
       position.set(Math.min(...fr), Math.max(...fr, Math.min(...fr) + 2), v.map((f, i) => [6 - i, f]).filter(d => d[1] !== null));
     } else if (mode === 'fret') { const r = board.view(neck, SIZE[size].frets); neck = r[0]; position.set(...r); }
@@ -275,10 +275,15 @@ export function createStage({ engine, presets, usePreset, preset, setSwitch, tog
   });
 
   // ───── 上の帯 ─────
+  // 押さえ方は6弦から順に。鳴らさない弦は x
+  function write(p, name, shape) {
+    if (!p.lastElementChild) p.innerHTML = '<span></span><small></small>';
+    const s = shape.map(f => f ?? 'x').join(Math.max(...shape) > 9 ? ' ' : '');
+    if (p.firstChild.textContent !== name) p.firstChild.textContent = name;
+    if (p.lastChild.textContent !== s) p.lastChild.textContent = s;
+  }
   function paintPads() {
-    padEls.forEach((p, i) => { p.textContent = label(pads[i]); press(p, editing ? i === sel : i === now); });
-    el.dataset.page = page;
-    press(q('.s-page'), !!page);
+    padEls.forEach((p, i) => { write(p, label(pads[i]), shapeOf(i)); press(p, editing ? i === sel : i === now); });
   }
   function paintEdit() {
     const c = split(pads[sel]);
@@ -288,10 +293,9 @@ export function createStage({ engine, presets, usePreset, preset, setSwitch, tog
     paintPads(); paintPosition();
   }
   const reshape = () => { now = -2; settle(); if (editing) paintEdit(); else paintPosition(); save(); };
-  q('.s-edit').onclick = e => { editing = !editing; q('.s-form').hidden = !editing; press(e.target, editing); if (sel < page * 8) sel = page * 8; paintEdit(); };
+  q('.s-edit').onclick = e => { editing = !editing; q('.s-form').hidden = !editing; press(e.target, editing); paintEdit(); };
   q('#s-root').onchange = q('#s-type').onchange = () => { pads[sel] = q('#s-root').value + q('#s-type').value; reshape(); };
   q('#s-key').onchange = e => { key = e.target.value; pads = keyChords(key); reshape(); };
-  q('.s-page').onclick = () => { page = 1 - page; if (editing) { sel = page * 8; paintEdit(); } paintPads(); paintPosition(); };
   q('.s-latch').onclick = () => { latch = !latch; press(q('.s-latch'), latch); settle(); save(); };
   q('.s-open').onclick = () => { openStrings = !openStrings; press(q('.s-open'), openStrings); board.setOpen(openStrings); save(); };
   q('.s-more').onclick = e => { const on = el.classList.toggle('tone'); e.target.setAttribute('aria-expanded', String(on)); press(e.target, on); };
@@ -306,7 +310,6 @@ export function createStage({ engine, presets, usePreset, preset, setSwitch, tog
   const fit = () => {
     size = sizeName();
     el.dataset.size = size;
-    if (size === 'tablet') page = 0; // タブレットは16個を一度に出す
     if (!el.hidden) { paintPads(); paintPosition(); draw(); }
   };
   addEventListener('resize', fit);
@@ -318,7 +321,7 @@ export function createStage({ engine, presets, usePreset, preset, setSwitch, tog
     if (mode === 'solo') { if (solo.key(e.code, true)) e.preventDefault(); return; }
     const n = /^Digit([1-9])$/.exec(e.code);
     if (n && mode === 'fret') { wake(); board.bar(e.code, n[1] - 1); }
-    else if (n && n[1] < 9) { wake(); hold(e.code, page * 8 + +n[1] - 1); paintPosition(); }
+    else if (n && n[1] < 9) { wake(); hold(e.code, (e.shiftKey ? 8 : 0) + +n[1] - 1); paintPosition(); }
     else if (e.code === 'ArrowDown' || e.code === 'ArrowUp') {
       e.preventDefault(); wake();
       const dn = e.code === 'ArrowDown', o = dn ? [6, 5, 4, 3, 2, 1] : [1, 2, 3, 4, 5, 6];
