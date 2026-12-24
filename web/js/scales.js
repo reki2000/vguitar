@@ -17,14 +17,14 @@ export const SCALES = {
 };
 export const ROWS = 4, COLS = 7;
 
-/** 1〜4弦のスケール音を横に7つずつ。base は手の位置の目安。戻り値は [行][列] = { s, f, name, root } */
-export function scaleGrid(root, scale, base) {
+/** 1弦から rows 本ぶん、スケール音を横に cols 個ずつ。base は手の位置の目安。戻り値は [行][列] = { s, f, name, root } */
+export function scaleGrid(root, scale, base, rows = ROWS, cols = COLS) {
   const r = pc(root), { steps } = SCALES[scale];
-  return Array.from({ length: ROWS }, (_, i) => {
+  return Array.from({ length: rows }, (_, i) => {
     const fr = Array.from({ length: FRETS }, (_, f) => f + 1).filter(f => steps.includes((OPEN[i] + f - r + 120) % 12));
     let a = fr.findIndex(f => f >= base);
-    if (a < 0 || a + COLS > fr.length) a = fr.length - COLS;
-    return fr.slice(a, a + COLS).map(f => { const p = (OPEN[i] + f) % 12; return { s: i + 1, f, name: ROOTS[p], root: p === r }; });
+    if (a < 0 || a + cols > fr.length) a = fr.length - cols;
+    return fr.slice(a, a + cols).map(f => { const p = (OPEN[i] + f) % 12; return { s: i + 1, f, name: ROOTS[p], root: p === r }; });
   });
 }
 

@@ -62,8 +62,8 @@ for (const u of UNITS) {
   const el = document.createElement('article');
   el.className = `pedal ${u.id}`;
   el.style.cssText = `--c:${u.bg};--i:${u.ink}`;
-  el.innerHTML = `<header><h3>${u.name}</h3><button type="button" aria-label="${u.name}を前へ">←</button><button type="button" aria-label="${u.name}を後ろへ">→</button></header><div class="ks"></div><button type="button" class="foot"><i></i><span></span></button>`;
-  const [back, fwd] = el.querySelectorAll('header button'), foot = el.querySelector('.foot');
+  el.innerHTML = `<header><h3><button type="button" class="name" aria-expanded="false">${u.name}</button></h3><button type="button" class="mv" aria-label="${u.name}を前へ">←</button><button type="button" class="mv" aria-label="${u.name}を後ろへ">→</button></header><div class="ks"></div><button type="button" class="foot"><i></i><span></span></button>`;
+  const [back, fwd] = el.querySelectorAll('.mv'), foot = el.querySelector('.foot');
   const ks = u.knobs.map((k, i) => {
     const c = knob({ ...k, value: state.fx[u.id][k.key], fmt: v => show(k, v), onInput: v => { state.fx[u.id][k.key] = v; engine.param(u.unit, i + 1, v); touched(); } });
     el.querySelector('.ks').append(c.el);
@@ -74,6 +74,12 @@ for (const u of UNITS) {
     if (j < 0 || j >= o.length) return;
     [o[i], o[j]] = [o[j], o[i]];
     engine.apply(state); paintPedals(); touched(); b.focus();
+  };
+  // スマホではつまみをたたんでおき、名前を押した1台だけ開く(広い画面では見た目に影響しない)
+  const name = el.querySelector('.name');
+  name.onclick = () => {
+    const open = !el.classList.contains('open');
+    for (const p of Object.values(pedals)) { const o = p.el === el && open; p.el.classList.toggle('open', o); p.el.querySelector('.name').setAttribute('aria-expanded', String(o)); }
   };
   back.onclick = () => move(-1, back);
   fwd.onclick = () => move(1, fwd);
@@ -92,6 +98,15 @@ function paintPedals() {
     p.back.disabled = i === 0; p.fwd.disabled = i === UNITS.length - 1;
   });
 }
+
+// ───────── 画面の切り替え(スマホのみ) ─────────
+function showTab(t) {
+  document.body.dataset.tab = t;
+  for (const b of $('tabs').children) b.setAttribute('aria-pressed', String(b.dataset.t === t));
+}
+$('tabs').onclick = e => { if (e.target.dataset.t) showTab(e.target.dataset.t); };
+showTab('song');
+$('data').open = innerWidth > 1180;
 
 // ───────── プリセット ─────────
 

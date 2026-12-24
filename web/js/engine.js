@@ -62,16 +62,20 @@ export class Engine extends EventTarget {
     const s = string - 1;
     this.#send({ type: 'live', events: [[0, EV.BEND, s, 0, 0.004, 0], fret ? [0, EV.PRESS, s, fret, 0, 0.004] : [0, EV.LIFT, s, 0, 0, 0], [0.006, EV.PICK, s, vel, 0, 0]] });
   }
+  /** 弾かずに押さえる。鳴っている弦ならハンマリングになる */
+  press(string, fret) { this.#send({ type: 'live', events: [[0, EV.PRESS, string - 1, fret, 0, 0.003]] }); }
+  /** 指を離す。open なら一瞬触れて止めてから開放弦に、そうでなければ止めたままにする */
+  release(string, open) { this.#send({ type: 'live', events: [[0, EV.DAMP, string - 1, open ? 0.06 : 1e6, 0, 0], [0.01, EV.BEND, string - 1, 0, 0.01, 0]] }); }
   slideTo(string, fret) { this.#send({ type: 'live', events: [[0, EV.PRESS, string - 1, fret, 0.05, 0.004]] }); }
   /** 押さえてある低い方の指へプリングで戻す */
   pullTo(string, fret, bend = 0) { const s = string - 1; this.#send({ type: 'live', events: [[0, EV.BEND, s, bend, 0.01, 0], [0, EV.PRESS, s, fret, 0, 0.002], [0.0005, EV.PICK, s, -0.1, 0.25, 0]] }); }
   noteOff(string) { this.#send({ type: 'live', events: [[0, EV.DAMP, string - 1, 0.25, 0, 0]] }); }
-  /** 音を出さずに左手だけ動かす。shape は6弦→1弦のフレット、null は弾かない弦。shape 自体が null なら全弦ミュート */
-  fretChord(shape) {
+  /** 音を出さずに左手だけ動かす。shape は6弦→1弦のフレット、null は弾かない弦。shape 自体が null なら全弦ミュート。slide [秒] を渡すと、押さえたまま滑らせる */
+  fretChord(shape, slide = 0) {
     const events = [];
     for (let s = 0; s < 6; s++) {
       const f = shape?.[5 - s] ?? null;
-      events.push(f === null ? [0, EV.DAMP, s, 1e6, 0, 0] : f === 0 ? [0, EV.LIFT, s, 0, 0, 0] : [0, EV.PRESS, s, f, 0, 0.008]);
+      events.push(f === null ? [0, EV.DAMP, s, 1e6, 0, 0] : f === 0 ? [0, EV.LIFT, s, 0, 0, 0] : [0, EV.PRESS, s, f, slide, 0.008]);
     }
     this.#send({ type: 'live', events });
   }
@@ -86,5 +90,7 @@ export class Engine extends EventTarget {
   /** アーム。mm はサドルの移動量(-1.6 で最も下げる、+0.4 で最も上げる) */
   arm(mm, sec = 0.015) { this.#send({ type: 'live', events: [[0, EV.ARM, 0, mm, sec, 0]] }); }
   armRelease() { this.#send({ type: 'live', events: [[0, EV.ARM, 0, 0, 0, 1]] }); }
+  /** 全弦をまとめて揺らす */
+  bendAll(semis) { this.#send({ type: 'live', events: [0, 1, 2, 3, 4, 5].map(s => [0, EV.BEND, s, semis, 0.02, 0]) }); }
   bend(string, semis) { this.#send({ type: 'live', events: [[0, EV.BEND, string - 1, semis, 0.02, 0]] }); }
 }
