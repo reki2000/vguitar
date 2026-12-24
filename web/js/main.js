@@ -62,8 +62,8 @@ for (const u of UNITS) {
   const el = document.createElement('article');
   el.className = `pedal ${u.id}`;
   el.style.cssText = `--c:${u.bg};--i:${u.ink}`;
-  el.innerHTML = `<header><h3>${u.name}</h3><button type="button" aria-label="${u.name}を前へ">←</button><button type="button" aria-label="${u.name}を後ろへ">→</button></header><div class="ks"></div><button type="button" class="foot"><i></i><span></span></button>`;
-  const [back, fwd] = el.querySelectorAll('header button'), foot = el.querySelector('.foot');
+  el.innerHTML = `<header><h3>${u.name}</h3><button type="button" class="mv" aria-label="${u.name}を前へ">←</button><button type="button" class="mv" aria-label="${u.name}を後ろへ">→</button><button type="button" class="foot"><i></i></button></header><div class="ks"></div>`;
+  const [back, fwd] = el.querySelectorAll('.mv'), foot = el.querySelector('.foot');
   const ks = u.knobs.map((k, i) => {
     const c = knob({ ...k, value: state.fx[u.id][k.key], fmt: v => show(k, v), onInput: v => { state.fx[u.id][k.key] = v; engine.param(u.unit, i + 1, v); touched(); } });
     el.querySelector('.ks').append(c.el);
@@ -88,7 +88,6 @@ function paintPedals() {
     p.el.classList.toggle('live', on);
     p.foot.setAttribute('aria-pressed', String(on));
     p.foot.setAttribute('aria-label', `${UNIT[id].name}のスイッチ`);
-    p.foot.lastChild.textContent = on ? 'オン' : 'オフ';
     p.back.disabled = i === 0; p.fwd.disabled = i === UNITS.length - 1;
   });
 }
@@ -150,7 +149,7 @@ function loadScore(score, { bpm, at = 0 } = {}) {
   engine.load(score, bpm, at);
   length = score.beats * 60 / bpm;
   $('pos').max = length; $('pos').value = at;
-  $('info').textContent = `${score.title || '無題'}:${score.notes.length}音、${length.toFixed(1)}秒${score.skipped ? `(弾けない${score.skipped}音を省略)` : ''}`;
+  $('info').textContent = `${score.notes.length}音・${length.toFixed(1)}秒${score.skipped ? `(弾けない${score.skipped}音を省略)` : ''}`;
 }
 function loadText(text, opt) {
   try {

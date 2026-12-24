@@ -11,13 +11,12 @@
 <body>
 <header>
   <h1>vguitar</h1>
-  <button type="button" id="perform">スマホで弾く</button>
+  <button type="button" id="perform">弾く</button>
   <div class="presets">
-    <label for="preset">プリセット</label>
-    <select id="preset"></select>
+    <select id="preset" aria-label="プリセット"></select>
     <button type="button" id="save">保存</button>
     <button type="button" id="del">削除</button>
-    <button type="button" id="share">書き出し/読み込み</button>
+    <button type="button" id="share">入出力</button>
   </div>
   <div id="master"></div>
 </header>
@@ -42,32 +41,32 @@
           <select id="song" aria-label="曲"></select>
           <label class="chk"><input type="checkbox" id="loop" checked>くり返す</label>
         </div>
-        <input type="range" id="pos" aria-label="再生位置" min="0" max="1" step="0.001" value="0">
+        <div class="row"><input type="range" id="pos" aria-label="再生位置" min="0" max="1" step="0.001" value="0"><span id="info"></span></div>
         <div class="row">
-          <label for="bpm">テンポ</label><input type="number" id="bpm" min="20" max="400" step="1">
-          <label class="file" for="file">ファイルを開く</label><input type="file" id="file" accept=".mid,.midi,.json,.txt,.tab">
-          <button type="button" id="midi" hidden>MIDI鍵盤をつなぐ</button>
-        </div>
-        <label for="text">演奏データ(TAB譜かJSON)</label>
-        <textarea id="text" rows="10" spellcheck="false" wrap="off"></textarea>
-        <div class="row"><button type="button" id="load">このデータを使う</button><span id="info"></span></div>
-        <details><summary>書き方と弾き方</summary>
+        <label for="bpm">テンポ</label><input type="number" id="bpm" min="20" max="400" step="1">
+        <label class="file" for="file">開く</label><input type="file" id="file" accept=".mid,.midi,.json,.txt,.tab">
+        <button type="button" id="midi" hidden>MIDI</button>
+        <details id="data"><summary>演奏データ</summary>
+          <textarea id="text" aria-label="演奏データ(TAB譜かJSON)" rows="9" spellcheck="false" wrap="off"></textarea>
+          <button type="button" id="load">このデータを使う</button>
+        </details>
+        <details><summary>使い方</summary>
           <p>TABは1文字が16分音符。<code>5h7</code> ハンマリング、<code>7p5</code> プリング、<code>5/7</code> スライド、<code>7b9r7</code> チョーキングと戻し、<code>~</code> ビブラート、<code>&lt;12&gt;</code> ハーモニクス、<code>x</code> ブラッシング、<code>.</code> 音を止める。<code>P|</code> の行の <code>x</code> はパームミュート、<code>V|</code> の行の1〜9は強さ。<code>W|</code> の行はアームで、0〜9が下げる深さ、<code>^</code> 上げる、<code>~</code> 揺らす、<code>r</code> 手を離す。</p>
           <p>JSONは <code>{"bpm":120,"notes":[{"t":0,"s":6,"f":3,"d":1,"v":0.8,"how":"pick"}]}</code>。<code>t</code> と <code>d</code> は拍、<code>s</code> は弦、<code>f</code> はフレット。</p>
           <p>指板を押すとその場で鳴る。押したまま横に動かすとスライド、縦でチョーキング。パソコンのキーは下の段から6・5・4・3弦の0〜9フレット、スペースで再生と停止。アームは先をつかんで上下に動かすか、<code>-</code> キー(下げる)と、その右のキー(上げる)。離すと戻る。</p>
-          <p>「スマホで弾く」は左手でコードを押さえ、右手で弦をなぞる画面。パソコンでは1〜8キーがコード、上下の矢印キーがストローク。ソロに切り替えるとスケールの音だけが並び、触れると鳴る。上下にずらすとチョーキング、横に滑らせるとスライド。</p>
+          <p>「弾く」は両手で演奏する画面。左手は「コード」「指板」「ソロ」から選び、右手で弦をなぞる。指板では、横へ滑らせるとグリッサンド、縦に揺らすとビブラート。上のフレット番号に触れるとセーハ。ネックの絵をなぞるとポジションが変わる。パソコンでは1〜8キーがコード(Shiftを足すと後半の8個。指板では1〜9がセーハ)、上下の矢印キーがストローク。</p>
         </details>
+        </div>
       </div>
       <div class="controls">
         <fieldset class="five"><legend>ピックアップ</legend><div id="five"></div><output id="puName"></output></fieldset>
-        <div class="main" id="pots"></div>
-        <div class="setup" id="setup"></div>
+        <div class="knobs"><div class="main" id="pots"></div><div class="setup" id="setup"></div></div>
       </div>
     </div>
   </section>
   <section class="board" aria-labelledby="bh">
     <h2 id="bh">ペダルボード</h2>
-    <p>左から右、上から下の順に音が通る。矢印で並べ替えられる。</p>
+    <p>左上から順に音が通る。</p>
     <div id="pedals"></div>
   </section>
 </main>
