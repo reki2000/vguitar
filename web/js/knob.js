@@ -1,4 +1,7 @@
-// 回転ノブ。上下ドラッグ・ホイール・矢印キー・ダブルクリック(既定値)で操作する。
+// 値の調整。広い画面では回転ノブ(上下ドラッグ)、スマホとタブレットでは横バー(左右になぞるか、押した所へ)。
+// ホイール・矢印キー・ダブルクリック(既定値)はどちらでも使える。見た目は style.css の「横バー」
+export const BAR = '(max-width:1180px),(max-height:500px)';
+const wide = globalThis.matchMedia?.(BAR);
 const A = 135;
 export function knob({ name, value, def, min = 0, max = 1, step = 0, toggle, choices, fmt, onInput }) {
   const el = document.createElement('div');
@@ -39,20 +42,33 @@ export function knob({ name, value, def, min = 0, max = 1, step = 0, toggle, cho
     raw = v;
     value = step ? Math.round(v / step) * step : v;
     dial.style.setProperty('--a', `${((value - min) / (max - min)) * 2 * A - A}deg`);
+    el.style.setProperty('--p', `${(value - min) / (max - min) * 100}%`);
     dial.setAttribute('aria-valuenow', +value.toFixed(3));
     dial.setAttribute('aria-valuetext', fmt(value));
     out.textContent = fmt(value);
   };
   const move = v => { const old = value; set(v); if (value !== old) onInput(value); };
-  let y = null, x = 0;
-  dial.onpointerdown = e => { y = e.clientY; x = e.clientX; raw = value; dial.setPointerCapture(e.pointerId); };
+  let y = null, x = 0, x0 = 0, slid = false;
+  dial.onpointerdown = e => { y = e.clientY; x = x0 = e.clientX; slid = false; raw = value; dial.setPointerCapture(e.pointerId); };
   dial.onpointermove = e => {
     if (y == null) return;
+    if (wide?.matches) {
+      // 縦に動かしたときは画面のスクロールにゆずる。触れただけでは値を変えない
+      if (!slid && Math.abs(e.clientX - x0) < 5) return;
+      slid = true;
+      move(raw + (e.clientX - x) / dial.clientWidth * (max - min));
+      x = e.clientX;
+      return;
+    }
     const d = (y - e.clientY) + (e.clientX - x);
     y = e.clientY; x = e.clientX;
     move(raw + d * (max - min) / (e.shiftKey ? 900 : 180));
   };
-  dial.onpointerup = dial.onpointercancel = () => { y = null; };
+  dial.onpointerup = e => {
+    if (y != null && wide?.matches && !slid) { const r = dial.getBoundingClientRect(); move(min + (e.clientX - r.left) / r.width * (max - min)); }
+    y = null;
+  };
+  dial.onpointercancel = () => { y = null; };
   dial.ondblclick = () => move(def);
   dial.addEventListener('wheel', e => { e.preventDefault(); move(raw - Math.sign(e.deltaY) * Math.max(step, (max - min) / 50)); }, { passive: false });
   dial.onkeydown = e => {

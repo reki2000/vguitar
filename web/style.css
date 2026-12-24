@@ -73,26 +73,40 @@ details p{margin:0 0 10px;max-width:46em;font-size:15px}code{background:var(--de
 .foot[aria-pressed=true] i{background:#ff3b30;box-shadow:0 0 0 2px rgba(0,0,0,.4),0 0 12px 3px #ff6b5e}
 .pedal:not(.live) .ks{opacity:.62}
 /* タブレット: 曲とギターを左右に並べたまま、ペダルを4列に */
-@media(max-width:1180px){.presets{flex-wrap:nowrap}#preset{min-width:140px;flex:0 1 240px}#neck{min-width:0}.controls{border-bottom-left-radius:36px;padding-left:22px;padding-right:16px}.setup{grid-template-columns:repeat(4,minmax(0,1fr))}#pedals{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.pedal{padding:8px}.pedal h3{font-size:14px;font-feature-settings:"palt"}.pedal .mv{width:30px}.ks .k:not(.wide){flex-basis:66px}.pedal h3{overflow-wrap:anywhere}}
-@media(max-width:1180px) and (max-height:900px){#pedals{grid-template-columns:repeat(6,minmax(0,1fr))}.pedal.amp{grid-column:auto}.pedal .seg{flex-wrap:nowrap}.pedal .seg button{flex:1 0 auto;padding:0 2px;font-size:11px;white-space:nowrap}.pedal.amp .ks .k:not(.wide){flex-basis:46px;font-size:10.5px;letter-spacing:-.04em}.pedal.amp .sw{width:46px}.pedal.amp .sw[aria-checked=true]::after{left:18px}}
+@media(max-width:1180px){.presets{flex-wrap:nowrap}#preset{min-width:140px;flex:0 1 240px}#neck{min-width:0}.controls{border-bottom-left-radius:36px;padding-left:22px;padding-right:16px}#pedals{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.pedal{padding:8px}.pedal h3{font-size:14px;font-feature-settings:"palt"}.pedal .mv{width:30px}.pedal h3{overflow-wrap:anywhere}}
+@media(max-width:1180px) and (max-height:900px){#pedals{grid-template-columns:repeat(6,minmax(0,1fr))}.pedal.amp{grid-column:auto}.pedal .seg{flex-wrap:nowrap}.pedal .seg button{flex:1 0 auto;padding:0 2px;font-size:11px;white-space:nowrap}}
 /* スマホ: 曲・ギター・ペダルを切り替え、ペダルは名前だけの一覧にする */
 @media(max-width:600px),(max-height:500px){
 h1{font-size:22px}header{gap:6px 10px;padding:6px 12px}
 .presets{order:3;flex:1 1 300px;flex-wrap:nowrap;gap:6px}#preset{flex:1 1 0;min-width:0}
-#master{margin-left:auto}#master .k{column-gap:6px;font-size:12px}#master .dial{width:36px;height:36px}
+#master{margin-left:auto}
 #neck{min-width:660px}
 #tabs{display:flex;gap:2px;padding:6px 12px;position:sticky;top:0;z-index:2;background:var(--bg)}#tabs button{flex:1}#tabs [aria-pressed=true]{background:var(--guard);color:#1b1206;font-weight:700}
 .under{grid-template-columns:minmax(0,1fr)}
-.player{padding:4px 12px 16px}.controls{border-radius:0;padding:8px 12px 18px;gap:10px}.setup{grid-template-columns:repeat(4,minmax(0,1fr))}#five{max-width:none}
+.player{padding:4px 12px 16px}.controls{border-radius:0;padding:8px 12px 18px;gap:10px}#five{max-width:none}
 body:not([data-tab=song]) .player,body:not([data-tab=guitar]) .controls,body:not([data-tab=board]) .board{display:none}
 .board{padding:8px 12px 20px}.board h2{display:none}.board>p{margin:0 0 8px;font-size:13px}.tip{display:inline}
 #pedals{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.pedal.amp{grid-column:auto}
 .pedal,.pedal.amp{padding:4px 4px 4px 10px;gap:4px 8px;grid-template:auto/minmax(0,1fr) auto;align-items:center;border-radius:10px;box-shadow:none}
 .pedal .name{display:flex;align-items:center;min-height:40px}.pedal .name:focus-visible{outline:3px solid var(--on)}
 .pedal .foot{width:46px;gap:0;padding:0}.pedal .foot span{position:absolute;opacity:0}.pedal:not(.open) :is(.ks,.mv){display:none}
-.pedal.open{grid-column:1/-1;padding:6px 10px 10px}.pedal.open .ks{grid-column:1/-1;grid-row:2;justify-content:space-around}.pedal .mv{width:40px;min-height:40px}
+.pedal.open{grid-column:1/-1;padding:6px 10px 10px}.pedal.open .ks{grid-column:1/-1;grid-row:2}.pedal .mv{width:40px;min-height:40px}
 }
-@media(max-height:500px) and (min-width:601px){#pedals{grid-template-columns:repeat(4,minmax(0,1fr))}header{flex-wrap:nowrap}.presets{order:0}body:not([data-tab=song]) .guitar .scroll{display:none}.setup{grid-template-columns:repeat(7,minmax(0,1fr))}.controls{grid-template-columns:1fr 1fr}.setup{grid-column:1/-1}}
+@media(max-height:500px) and (min-width:601px){#pedals{grid-template-columns:repeat(4,minmax(0,1fr))}header{flex-wrap:nowrap}.presets{order:0}body:not([data-tab=song]) .guitar .scroll{display:none}.controls{grid-template-columns:1fr 1fr}.setup{grid-column:1/-1}}
+/* 横バー(条件は knob.js の BAR と同じ) */
+@media(max-width:1180px),(max-height:500px){
+.k:not(.wide),.main .k,#master .k{position:relative;display:block;height:38px;font-size:13px;line-height:38px;text-align:left}
+.k .dial,.main .dial,#master .dial{position:absolute;inset:0;width:100%;height:100%;border-radius:8px;overflow:hidden;background:#1d2024;box-shadow:none;touch-action:pan-y;cursor:ew-resize}
+.k .dial i{width:var(--p);transform:none;background:#5d666f;border-right:2px solid rgba(255,255,255,.6)}.k .dial i::before{content:none}
+.k:has(.dial) :is(.kn,output){position:absolute;top:0;color:#fff;pointer-events:none;white-space:nowrap;font-feature-settings:"palt";text-shadow:0 1px 2px #000}
+.k:has(.dial) .kn{left:10px}.k output{right:10px;opacity:1}
+.k:has(.sw) .kn{position:absolute;left:0;top:0;white-space:nowrap}.k .sw{position:absolute;right:0;top:3px;margin:0}
+.ks,.main{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}.pedal.amp .ks{grid-template-columns:repeat(2,minmax(0,1fr))}.ks .wide{grid-column:1/-1}.ks .seg{width:100%;flex-wrap:nowrap}.seg button{flex:1;min-height:36px;padding:0 4px;white-space:nowrap}.presets button{white-space:nowrap}
+.setup{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px}
+#master .k{width:130px}.main{grid-template-columns:repeat(2,minmax(0,1fr))}.pedal:not(.live) .ks{opacity:.72}
+}
+@media(min-width:1000px) and (max-width:1180px){.pedal.amp .ks{grid-template-columns:minmax(0,1fr)}}
+@media(max-height:500px) and (min-width:601px){.pedal.open .ks,.main{grid-template-columns:repeat(2,minmax(0,1fr))}#master .k{width:120px}}
 summary{list-style:none;font-weight:700}summary::before{content:"+";width:1.2em}[open]>summary::before{content:"−"}
 
 .arm{--r:0deg;position:absolute;left:92.6%;top:77%;width:24%;height:0;transform:translateX(-100%) rotate(calc(-2deg - var(--r)));transform-origin:100% 50%;pointer-events:none}
