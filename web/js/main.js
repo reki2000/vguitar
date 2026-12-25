@@ -5,6 +5,10 @@ import { Engine } from './engine.js';
 import { knob } from './knob.js';
 import { drawGuitar } from './guitar.js';
 import { createStage } from './stage.js';
+import { createScope } from './scope.js';
+import { T, lang, switchLang, translatePage } from './i18n.js';
+
+translatePage();
 
 const $ = id => document.getElementById(id);
 const engine = new Engine();
@@ -14,24 +18,29 @@ const own = new Map((Array.isArray(mem.own) ? mem.own : []).filter(p => typeof p
 let state = normalize(mem.state ?? PRESETS[0].state);
 let current = typeof mem.current === 'string' ? mem.current : 'b:0';
 let saveT;
-const persist = () => {
+const saveNow = () => {
   clearTimeout(saveT);
-  saveT = setTimeout(() => {
-    try {
-      localStorage.setItem(KEY, JSON.stringify({ state, current, own: [...own].map(([name, s]) => ({ name, state: s })), text: $('text').value, song: $('song').value, bpm: +$('bpm').value, loop: $('loop').checked }));
-    } catch { /* 保存できない環境でも演奏はできる */ }
-  }, 300);
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ state, current, own: [...own].map(([name, s]) => ({ name, state: s })), text: $('text').value, song: $('song').value, bpm: +$('bpm').value, loop: $('loop').checked }));
+  } catch { /* 保存できない環境でも演奏はできる */ }
 };
+const persist = () => { clearTimeout(saveT); saveT = setTimeout(saveNow, 300); };
 const touched = persist;
 let msgT;
 const say = (t, ms = 6000) => { $('msg').textContent = t; $('msg').hidden = false; clearTimeout(msgT); if (ms) msgT = setTimeout(() => { $('msg').hidden = true; }, ms); };
-const wake = () => engine.start().catch(e => say(`音を出せません: ${e.message}`, 0));
+const wake = () => engine.start().catch(e => say(T('音を出せません: {0}', e.message), 0));
 engine.addEventListener('error', e => say(e.detail, 0));
 
 // ───────── ギター ─────────
-const guitar = drawGuitar($('neck'));
+let picking = false; // ピックを持っている間、左手は押さえるだけにする
+const guitar = drawGuitar($('neck'), {
+  grab() { picking = true; wake(); },
+  release() { picking = false; },
+  move(mm) { setG('pickPos', Math.round(mm)); gctl.pickPos.set(mm); },
+  pluck(list) { engine.pluck(list); },
+});
 const PU = [['b'], ['b', 'm'], ['m'], ['m', 'n'], ['n']];
-const PUN = ['ブリッジ(ハムバッカー)', 'ブリッジ片側+ミドル', 'ミドル', 'ミドル+ネック', 'ネック'];
+const PUN = ['ブリッジ(ハムバッカー)', 'ブリッジ片側+ミドル', 'ミドル', 'ミドル+ネック', 'ネック'].map(n => T(n));
 $('five').innerHTML = [5, 4, 3, 2, 1].map(i => `<label><input type="radio" name="five" id="pu${i}" value="${i}" aria-label="${PUN[i - 1]}">${i}</label>`).join('');
 $('five').onchange = e => { setG('switch', +e.target.value); };
 const gctl = {};
@@ -46,7 +55,7 @@ function paintGuitar() {
   const n = state.guitar.switch;
   $('pu' + n).checked = true;
   guitar.pickups(PU[n - 1]);
-  $('puName').textContent = PUN[n - 1] + (n === 1 && state.guitar.split ? '・片コイル' : '');
+  $('puName').textContent = PUN[n - 1] + (n === 1 && state.guitar.split ? T('・片コイル') : '');
   guitar.pickPos(state.guitar.pickPos);
 }
 for (const d of GUITAR) {
@@ -62,7 +71,7 @@ for (const u of UNITS) {
   const el = document.createElement('article');
   el.className = `pedal ${u.id}`;
   el.style.cssText = `--c:${u.bg};--i:${u.ink}`;
-  el.innerHTML = `<header><h3>${u.name}</h3><button type="button" class="mv" aria-label="${u.name}を前へ">←</button><button type="button" class="mv" aria-label="${u.name}を後ろへ">→</button><button type="button" class="foot"><i></i></button></header><div class="ks"></div>`;
+  el.innerHTML = `<header><h3>${u.name}</h3><button type="button" class="mv" aria-label="${T('{0}を前へ', u.name)}">←</button><button type="button" class="mv" aria-label="${T('{0}を後ろへ', u.name)}">→</button><button type="button" class="foot"><i></i></button></header><div class="ks"></div>`;
   const [back, fwd] = el.querySelectorAll('.mv'), foot = el.querySelector('.foot');
   const ks = u.knobs.map((k, i) => {
     const c = knob({ ...k, value: state.fx[u.id][k.key], fmt: v => show(k, v), onInput: v => { state.fx[u.id][k.key] = v; engine.param(u.unit, i + 1, v); touched(); } });
@@ -87,7 +96,7 @@ function paintPedals() {
     const p = pedals[id], on = state.fx[id].on;
     p.el.classList.toggle('live', on);
     p.foot.setAttribute('aria-pressed', String(on));
-    p.foot.setAttribute('aria-label', `${UNIT[id].name}のスイッチ`);
+    p.foot.setAttribute('aria-label', T('{0}のスイッチ', UNIT[id].name));
     p.back.disabled = i === 0; p.fwd.disabled = i === UNITS.length - 1;
   });
 }
@@ -102,8 +111,8 @@ function paintAll() {
 }
 function listPresets() {
   const grp = (label, xs) => { const g = document.createElement('optgroup'); g.label = label; for (const [v, t] of xs) g.append(new Option(t, v)); return g; };
-  const a = [grp('付属', PRESETS.map((p, i) => ['b:' + i, p.name]))];
-  if (own.size) a.push(grp('自分のプリセット', [...own.keys()].map(n => ['u:' + n, n])));
+  const a = [grp(T('付属'), PRESETS.map((p, i) => ['b:' + i, T(p.name)]))];
+  if (own.size) a.push(grp(T('自分のプリセット'), [...own.keys()].map(n => ['u:' + n, n])));
   $('preset').replaceChildren(...a);
   if (![...$('preset').options].some(o => o.value === current)) current = 'b:0';
   $('preset').value = current;
@@ -127,55 +136,58 @@ $('saveBox').onsubmit = e => {
   own.set(n, structuredClone(state));
   current = 'u:' + n;
   $('saveBox').hidden = true;
-  listPresets(); persist(); say(`「${n}」を保存した`);
+  listPresets(); persist(); say(T('「{0}」を保存した', n));
 };
-$('del').onclick = () => { const n = current.slice(2); own.delete(n); current = 'b:0'; listPresets(); persist(); say(`「${n}」を削除した。いまの音はそのまま残っている`); };
+$('del').onclick = () => { const n = current.slice(2); own.delete(n); current = 'b:0'; listPresets(); persist(); say(T('「{0}」を削除した。いまの音はそのまま残っている', n)); };
 $('share').onclick = () => { $('json').value = JSON.stringify(state, null, 1); $('shareBox').hidden = !$('shareBox').hidden; };
-$('copy').onclick = async () => { try { await navigator.clipboard.writeText($('json').value); say('コピーした'); } catch { $('json').select(); say('自動でコピーできないので、選択した文字を手でコピーしてください'); } };
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText($('json').value); say(T('コピーした')); } catch { $('json').select(); say(T('自動でコピーできないので、選択した文字を手でコピーしてください')); } };
 $('apply').onclick = () => {
   try {
     const o = JSON.parse($('json').value);
-    if (!o || typeof o !== 'object' || !(o.guitar || o.fx)) throw new Error('guitar か fx の項目がありません');
-    state = normalize(o); paintAll(); touched(); say('設定を読み込んだ');
-  } catch (e) { say(`設定を読めません: ${e.message}`); }
+    if (!o || typeof o !== 'object' || !(o.guitar || o.fx)) throw new Error(T('guitar か fx の項目がありません'));
+    state = normalize(o); paintAll(); touched(); say(T('設定を読み込んだ'));
+  } catch (e) { say(T('設定を読めません: {0}', e.message)); }
 };
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => { b.closest('.box').hidden = true; };
 
 // ───────── 演奏データ ─────────
 let length = 1;
+// 同梱曲の題名は訳して見せる。譜面が同じかどうかは題名の行を除いて比べる
+const songTitle = s => T(s.text.match(/title: (.*)/)[1]);
+const songText = s => s.text.replace(/title: .*/, () => `title: ${songTitle(s)}`);
+const body = t => t.replace(/^title:.*\n/, '');
 function loadScore(score, { bpm, at = 0 } = {}) {
   bpm ??= score.bpm;
   $('bpm').value = Math.round(bpm * 10) / 10;
   engine.load(score, bpm, at);
   length = score.beats * 60 / bpm;
   $('pos').max = length; $('pos').value = at;
-  $('info').textContent = `${score.notes.length}音・${length.toFixed(1)}秒${score.skipped ? `(弾けない${score.skipped}音を省略)` : ''}`;
+  $('info').textContent = T('{0}音・{1}秒', score.notes.length, length.toFixed(1)) + (score.skipped ? T('(弾けない{0}音を省略)', score.skipped) : '');
 }
 function loadText(text, opt) {
   try {
     const s = parseScore(text);
-    if (!s.notes.length) throw new Error('音符がありません');
+    if (!s.notes.length) throw new Error(T('音符がありません'));
     loadScore(s, opt); persist(); return s;
-  } catch (e) { say(`演奏データを読めません: ${e.message}`); return null; }
+  } catch (e) { say(T('演奏データを読めません: {0}', e.message)); return null; }
 }
 {
   const cats = new Map();
-  SONGS.forEach((s, i) => cats.set(s.cat, [...(cats.get(s.cat) ?? []), new Option(s.text.match(/title: (.*)/)[1], i)]));
-  $('song').replaceChildren(...[...cats].map(([c, os]) => { const g = document.createElement('optgroup'); g.label = c; g.append(...os); return g; }), new Option('自分のデータ', 'own'));
+  SONGS.forEach((s, i) => cats.set(s.cat, [...(cats.get(s.cat) ?? []), new Option(songTitle(s), i)]));
+  $('song').replaceChildren(...[...cats].map(([c, os]) => { const g = document.createElement('optgroup'); g.label = T(c); g.append(...os); return g; }), new Option(T('自分のデータ'), 'own'));
 }
 $('song').onchange = e => {
   const s = SONGS[e.target.value];
   if (!s) return;
-  $('text').value = s.text;
-  loadText(s.text);
+  loadText($('text').value = songText(s));
   usePreset('b:' + PRESETS.findIndex(p => p.name === s.preset));
 };
 $('text').oninput = () => { $('song').value = 'own'; persist(); };
-$('load').onclick = () => loadText($('text').value) && say('演奏データを差し替えた', 2500);
-const paintPlay = () => { $('play').textContent = engine.playing ? '停止' : '再生'; };
+$('load').onclick = () => loadText($('text').value) && say(T('演奏データを差し替えた'), 2500);
+const paintPlay = () => { $('play').textContent = T(engine.playing ? '停止' : '再生'); };
 async function toggle() {
   if (engine.playing) engine.stop();
-  else { try { await engine.play(+$('pos').value >= length - .02 ? 0 : +$('pos').value); } catch (e) { engine.playing = false; say(`音を出せません: ${e.message}`, 0); } }
+  else { try { await engine.play(+$('pos').value >= length - .02 ? 0 : +$('pos').value); } catch (e) { engine.playing = false; say(T('音を出せません: {0}', e.message), 0); } }
   paintPlay();
 }
 $('play').onclick = toggle;
@@ -200,8 +212,8 @@ async function open(file) {
       $('text').value = await file.text();
       if (!loadText($('text').value)) return;
     }
-    $('song').value = 'own'; say(`${file.name} を開いた`, 3000);
-  } catch (e) { say(`${file.name} を開けません: ${e.message}`); }
+    $('song').value = 'own'; say(T('{0} を開いた', file.name), 3000);
+  } catch (e) { say(T('{0} を開けません: {1}', file.name, e.message)); }
 }
 $('file').onchange = e => { if (e.target.files[0]) open(e.target.files[0]); e.target.value = ''; };
 addEventListener('dragover', e => e.preventDefault());
@@ -229,24 +241,32 @@ addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files[0])
   addEventListener('keyup', e => { if (e.code === key) { key = null; engine.armRelease(); } });
   addEventListener('blur', () => { free(); if (key) { key = null; engine.armRelease(); } });
 }
-let held = null;
+const held = new Map(); // 指 → 押さえている所。ピックを持っていれば押さえるだけ、いなければそのまま鳴らす
+const fret = (s, f) => picking ? engine.press(s, f, .03) : engine.noteOn(s, f, .75);
 $('neck').addEventListener('pointerdown', e => {
   if (e.pointerType === 'mouse' && e.button) return;
   const h = guitar.hit(e);
   if (!h) return;
-  wake(); held = { ...h, y: e.clientY, b: 0, id: e.pointerId };
+  wake(); held.set(e.pointerId, { ...h, y: e.clientY, b: 0, open: picking });
   if (e.pointerType === 'mouse') $('neck').setPointerCapture(e.pointerId);
-  engine.noteOn(h.s, h.f, .75);
+  fret(h.s, h.f);
 });
 $('neck').addEventListener('pointermove', e => {
-  if (!held || !held.f || e.pointerId !== held.id) return;
+  const h = held.get(e.pointerId);
+  if (!h?.f) return;
   const r = $('neck').getBoundingClientRect(), mm = ((e.clientX - r.left) / r.width * 1240 - 34) / 1.7;
   const f = Math.min(FRETS, Math.max(1, Math.ceil(12 * Math.log2(648 / Math.max(1, 648 - Math.max(1, mm))))));
-  if (f !== held.f) { held.f = f; engine.slideTo(held.s, f); }
-  const b = Math.min(3, Math.max(0, Math.abs(e.clientY - held.y) - 10) / 30);
-  if (Math.abs(b - held.b) > .03) { held.b = b; engine.bend(held.s, b); }
+  if (f !== h.f) { h.f = f; engine.slideTo(h.s, f); }
+  const b = Math.min(3, Math.max(0, Math.abs(e.clientY - h.y) - 10) / 30);
+  if (Math.abs(b - h.b) > .03) { h.b = b; engine.bend(h.s, b); }
 });
-const drop = () => { if (held) { engine.noteOff(held.s); held = null; } };
+const drop = e => {
+  const h = held.get(e.pointerId);
+  if (!h) return;
+  held.delete(e.pointerId);
+  if ([...held.values()].some(o => o.s === h.s)) return; // 同じ弦に別の指が残っている
+  h.open ? engine.release(h.s, true) : engine.noteOff(h.s);
+};
 addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
 
 const ROWS = [['KeyZ KeyX KeyC KeyV KeyB KeyN KeyM Comma Period Slash', 6], ['KeyA KeyS KeyD KeyF KeyG KeyH KeyJ KeyK KeyL Semicolon', 5], ['KeyQ KeyW KeyE KeyR KeyT KeyY KeyU KeyI KeyO KeyP', 4], ['Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Digit7 Digit8 Digit9 Digit0', 3]];
@@ -257,7 +277,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Space' && !stage?.isOpen && !e.target.closest?.('button,summary,input')) { e.preventDefault(); toggle(); return; }
   const k = KEYS.get(e.code);
   if (!k || stage?.isOpen) return;
-  wake(); down.set(k.s, e.code); engine.noteOn(k.s, k.f, .75);
+  wake(); down.set(k.s, e.code); fret(k.s, k.f);
 });
 addEventListener('keyup', e => { const k = KEYS.get(e.code); if (k && down.get(k.s) === e.code) { down.delete(k.s); engine.noteOff(k.s); } });
 
@@ -281,15 +301,15 @@ if (navigator.requestMIDIAccess) {
       };
       const bind = () => { let n = 0; for (const i of m.inputs.values()) { i.onmidimessage = recv; n++; } return n; };
       m.onstatechange = bind;
-      say(bind() ? 'MIDI入力をつないだ' : 'MIDI機器が見つかりません。つなぐと自動で認識する');
-    } catch (e) { say(`MIDIを使えません: ${e.message}`); }
+      say(T(bind() ? 'MIDI入力をつないだ' : 'MIDI機器が見つかりません。つなぐと自動で認識する'));
+    } catch (e) { say(T('MIDIを使えません: {0}', e.message)); }
   };
 }
 
 engine.addEventListener('viz', e => {
   const m = e.detail;
   if (stage?.isOpen) return;
-  guitar.update(m.viz);
+  guitar.update(m.viz, m.frets);
   guitar.arm(m.arm);
   if (m.playing && !seeking) $('pos').value = m.pos;
 });
@@ -297,17 +317,28 @@ engine.addEventListener('viz', e => {
 // ───────── 起動 ─────────
 listPresets(); paintAll();
 $('loop').checked = mem.loop !== false; engine.loop = $('loop').checked;
-$('text').value = typeof mem.text === 'string' && mem.text ? mem.text : SONGS[0].text;
-$('song').value = SONGS[mem.song] && SONGS[mem.song].text === $('text').value ? mem.song : $('text').value === SONGS[0].text ? 0 : 'own';
-if (!loadText($('text').value, mem.bpm > 0 ? { bpm: Math.min(400, Math.max(20, mem.bpm)) } : {})) { $('text').value = SONGS[0].text; $('song').value = 0; loadText(SONGS[0].text); }
+$('text').value = typeof mem.text === 'string' && mem.text ? mem.text : songText(SONGS[0]);
+{
+  const same = i => SONGS[i] && body(SONGS[i].text) === body($('text').value), i = same(mem.song) ? mem.song : same(0) ? 0 : 'own';
+  $('song').value = i;
+  if (i !== 'own') $('text').value = songText(SONGS[i]); // 言語を変えて開いたとき、題名をそろえる
+}
+if (!loadText($('text').value, mem.bpm > 0 ? { bpm: Math.min(400, Math.max(20, mem.bpm)) } : {})) { $('song').value = 0; loadText($('text').value = songText(SONGS[0])); }
 
+const scope = createScope({ engine });
+scope.addButton($('scope'));
 stage = createStage({
-  engine, wake, usePreset,
+  engine, scope, wake, usePreset,
   state: () => state, presets: () => $('preset'), preset: () => $('preset').value,
   setSwitch: v => setG('switch', v), toggleFx: id => pedals[id].foot.click(),
   onClose: () => $('perform').focus(),
 });
 $('perform').onclick = () => { if (engine.playing) { engine.stop(); paintPlay(); } stage.open(); wake(); };
+
+$('lang').textContent = lang === 'ja' ? 'EN' : 'JA';
+$('lang').lang = lang === 'ja' ? 'en' : 'ja';
+$('lang').setAttribute('aria-label', lang === 'ja' ? 'English' : '日本語');
+$('lang').onclick = () => { saveNow(); switchLang(); };
 
 /** 他のスクリプトから演奏データを渡す窓口 */
 window.vguitar = {

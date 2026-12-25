@@ -584,6 +584,11 @@ impl GString {
         }
     }
 
+    /// 表示用: 指で押さえている位置(フレット番号。スライド中は小数)。押さえていなければ 0
+    pub fn pressed(&self) -> f64 {
+        if self.finger == Finger::Press { self.fpos } else { 0.0 }
+    }
+
     pub fn grid(&self) -> (usize, usize) {
         (self.n, self.os)
     }

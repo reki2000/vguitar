@@ -2,6 +2,8 @@
 import { FRETS } from './score.js';
 import { bendOf } from './solo.js';
 
+/** 押さえている所の丸。下の弦と指板が透けて見える薄さ */
+export const HELD = 'rgba(16,78,98,.42)';
 const RULER = 0.13; // 上端のフレット番号の帯。触れると6弦まとめて押さえる
 export function createFretboard({ box, engine, wake }) {
   box.innerHTML = '<canvas></canvas>';
@@ -72,12 +74,12 @@ export function createFretboard({ box, engine, wake }) {
     if (first === 1) { g.fillStyle = '#fbf7ea'; g.fillRect(0, top, 6, h - top); }
     for (let s = 0; s < 6; s++) {
       const y = top + (s + .5) * row, t = held[s], fx = t ? (t.f - first + 1) * c : 0, by = t?.bend ? (touches.get(t.id)?.up ? -1 : 1) * t.bend * row * .22 : 0;
-      const a = Math.min(row / 2.4, amp[s] * row / 6);
-      if (a > .3) { g.fillStyle = 'rgba(255,255,255,.4)'; g.beginPath(); g.moveTo(fx, y); g.lineTo(w, y - a); g.lineTo(w, y + a); g.fill(); }
+      const a = Math.min(row / 4, amp[s] * row / 11);
+      if (a > .3) { g.fillStyle = 'rgba(255,255,255,.22)'; g.beginPath(); g.moveTo(fx, y); g.lineTo(w, y - a); g.lineTo(w, y + a); g.fill(); }
       g.strokeStyle = '#5b5248'; g.lineWidth = 1.6 + s * .6; g.beginPath(); g.moveTo(0, y);
       if (t) g.lineTo(fx - c / 2, y + by);
       g.lineTo(w, y); g.stroke();
-      if (t && touches.get(t.id)?.s !== null) { g.beginPath(); g.arc(fx - c / 2, y + by, Math.min(26, row * .48), 0, 7); g.fillStyle = '#ffe14d'; g.fill(); }
+      if (t && touches.get(t.id)?.s !== null) { g.beginPath(); g.arc(fx - c / 2, y + by, Math.min(26, row * .48), 0, 7); g.fillStyle = HELD; g.fill(); }
     }
   }
   new ResizeObserver(draw).observe(box);

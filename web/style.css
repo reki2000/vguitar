@@ -14,6 +14,7 @@ textarea{width:100%;border:0;border-radius:8px;padding:12px;background:var(--dee
 header{display:flex;gap:8px;align-items:center;padding:4px var(--x)}
 .presets{display:flex;gap:4px;align-items:center;flex:1}.presets button{white-space:nowrap}
 #preset{flex:0 1 230px}
+html[lang=ja] details [lang=en],html[lang=en] details [lang=ja]{display:none}
 #msg{margin:0;padding:6px var(--x);background:var(--on);color:#1b1706;font-weight:700}
 .box{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px var(--x) 10px;background:var(--deep)}
 #shareBox label,#shareBox textarea{flex:1 0 100%}#shareBox textarea{background:var(--bg)}
@@ -23,7 +24,8 @@ header{display:flex;gap:8px;align-items:center;padding:4px var(--x)}
 #neck svg{display:block;width:100%;margin-bottom:-1px}
 #neck canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .pu{opacity:.45}.pu.on{opacity:1}
-.pick{position:absolute;top:9%;width:22px;height:26px;margin-left:-11px;background:var(--dark);border-radius:50% 50% 50% 50%/30% 30% 70% 70%;pointer-events:none}
+.pick{position:absolute;z-index:1;width:22px;height:26px;transform:translate(-50%,-100%);background:var(--dark);border-radius:50% 50% 50% 50%/30% 30% 70% 70%;box-shadow:0 0 0 1.5px rgba(255,255,255,.55),0 3px 5px rgba(0,0,0,.35);touch-action:none;cursor:grab}
+.pick:active{cursor:grabbing}.pick::before{content:"";position:absolute;inset:-12px}
 .under{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .player{padding:0 var(--x) 8px;display:grid;gap:4px;align-content:start}
 .row{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
@@ -88,7 +90,7 @@ details p{margin:0 0 8px;max-width:52em}code{background:var(--deep);padding:0 4p
 @media(max-width:1000px) and (min-height:1100px){:root{--h:36px}.pedal .mv,.foot,.pedal .seg button{min-height:34px}#pedals{gap:8px}}
 @media(max-width:600px){
 :root{--x:8px}
-header{flex-wrap:wrap}.presets{order:3;flex:1 0 100%}#preset{flex:1}.pedal header{flex-wrap:nowrap}
+body>header{flex-wrap:wrap;gap:5px}body>header>button{padding:0 8px}h1{font-size:19px}#master{width:80px}.presets{order:3;flex:1 0 100%}#preset{flex:1}.pedal header{flex-wrap:nowrap}
 .scroll #neck{min-width:560px}
 .under{grid-template-columns:minmax(0,1fr)}.controls{border-radius:0;padding:4px var(--x) 6px}
 .five legend{font-size:12px}#five{flex:1;grid-template-columns:repeat(5,minmax(0,1fr))}.five output{flex:0 1 96px}
@@ -144,3 +146,13 @@ header{flex-wrap:wrap}.presets{order:3;flex:1 0 100%}#preset{flex:1}.pedal heade
 .stage:not([data-mode=solo]){grid-template:auto auto auto minmax(0,1fr) var(--p) minmax(0,1fr)/minmax(0,1fr) var(--r);grid-template-areas:"bar bar" "tone tone" "form form" "strum arm" "pos pos" "left left"}
 .stage[data-size=phone] :is(.s-bar,.s-tone){flex-wrap:wrap}.stage[data-size=phone]:not(.tone) .s-tone{display:flex}.stage[data-size=phone] .s-more,.stage[data-size=phone]:not(.busy) .s-info{display:none}.stage[data-size=phone] :is(.s-bar,.s-tone) select{max-width:142px;padding:0 6px}.stage[data-size=phone] :is(.s-bar,.s-tone) button{padding:0 8px}.stage[data-size=phone] #s-key,.stage[data-size=phone] #s-lead{max-width:76px}.stage[data-size=phone] .s-pu button{width:30px}
 }
+
+/* ───── 波形の窓 ───── */
+.scope{position:fixed;right:12px;bottom:12px;z-index:10;width:min(380px,calc(100vw - 24px));background:#0c1f26;border-radius:10px;box-shadow:0 0 0 1px rgba(255,255,255,.18),0 10px 28px rgba(0,0,0,.45);overflow:hidden}
+.scope header{padding:4px 4px 4px 12px;gap:6px;cursor:move;touch-action:none;user-select:none;-webkit-user-select:none}
+.scope b{font-size:13px}.scope output{flex:1;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scope select,.scope button{min-height:30px;padding:0 8px;font-size:12px}.scope button{width:30px;padding:0;font-size:18px;line-height:1}
+.scope canvas{display:block;width:100%;height:190px}
+/* 弾く画面では、弦やコードを隠しすぎない大きさに */
+.staged .scope{width:264px}.staged .scope canvas{height:120px}
+#scope[aria-pressed=true]{background:var(--guard);color:#1b1206}

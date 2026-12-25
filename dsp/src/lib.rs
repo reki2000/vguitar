@@ -268,6 +268,10 @@ fn eng() -> &'static mut Engine { unsafe { &mut *ENGINE } }
 #[no_mangle] pub extern "C" fn vg_reset() { eng().reset() }
 #[no_mangle] pub extern "C" fn vg_out(ch: usize) -> *const f32 { eng().out[ch & 1].as_ptr() }
 #[no_mangle] pub extern "C" fn vg_di() -> *const f32 { eng().di.as_ptr() }
+/// 弦 s を押さえているフレット。0 は押さえていない
+#[no_mangle] pub extern "C" fn vg_fret(s: usize) -> f64 { eng().strings.get(s).map_or(0.0, |s| s.pressed()) }
+/// 最終段の自動音量調整がかけている倍率(1 = 下げていない)
+#[no_mangle] pub extern "C" fn vg_limit() -> f32 { eng().lim }
 /// アームの現在位置 [mm]
 #[no_mangle] pub extern "C" fn vg_arm() -> f64 { eng().arm.x * 1e3 }
 #[no_mangle] pub extern "C" fn vg_viz() -> *const f32 { eng().update_viz(); eng().viz.as_ptr() }

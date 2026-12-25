@@ -208,11 +208,11 @@ pub struct Distortion { g: f32, lv: f32, t: f32, ch: [(Pole, Pole, Pole, Pole, P
 impl Distortion { pub fn new() -> Self { Distortion { g: 1.0, lv: 1.0, t: 0.5, ch: std::array::from_fn(|_| (Pole::default(), Pole::default(), Pole::default(), Pole::default(), Pole::default(), Over::new())) } } }
 impl Fx for Distortion {
     fn set(&mut self, sr: f32, p: &[f32; 8]) {
-        self.g = expo(p[1], 12.0, 900.0);
+        self.g = expo(p[1], 6.0, 400.0);
         self.t = p[2];
         self.lv = p[3] * p[3] * 1.6;
         for c in &mut self.ch {
-            c.0.set(sr, 90.0); c.1.set(sr, 6500.0); c.2.set(sr, 480.0); c.3.set(sr, 900.0); c.4.set(sr, 25.0);
+            c.0.set(sr, 160.0); c.1.set(sr, 6500.0); c.2.set(sr, 480.0); c.3.set(sr, 900.0); c.4.set(sr, 25.0);
         }
     }
     fn run(&mut self, s: [f32; 2], stereo: bool) -> [f32; 2] {
@@ -243,11 +243,12 @@ impl Fx for Amp {
         let (g0, g1, cut) = match self.ty {
             0 => (expo(p[2], 0.5, 6.0), 0.9, 60.0),
             1 => (expo(p[2], 1.5, 40.0), 2.2, 110.0),
-            _ => (expo(p[2], 5.0, 120.0), 7.0, 170.0),
+            // 低域を先に削り、増幅を控える。上げすぎると弾き方によらず矩形波に張りつき、和音が濁って割れて聞こえる
+            _ => (expo(p[2], 0.6, 24.0), 3.0, 300.0),
         };
         self.g = [g0, g1, [1.0, 0.75, 0.6][self.ty.min(2)]];
         self.drive = expo(p[6], 0.25, 2.5);
-        self.out = [2.4, 0.75, 0.75][self.ty.min(2)] * p[6].sqrt() / self.drive.sqrt().max(0.6);
+        self.out = [2.4, 0.75, 0.95][self.ty.min(2)] * p[6].sqrt() / self.drive.sqrt().max(0.6);
         self.cab = p[7] > 0.5;
         for c in &mut self.ch {
             c.hp[0].set(sr, cut); c.hp[1].set(sr, 40.0); c.hp[2].set(sr, 30.0);

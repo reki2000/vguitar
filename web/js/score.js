@@ -1,4 +1,5 @@
 // 演奏データの読み込みと、演奏動作(押弦・ピッキングなど)への変換。DOM には触らない。
+import { T } from './i18n.js';
 //
 // 内部表現: { title, bpm, beats, loop, notes: [note], arm: [[拍, mm | null], …] }
 // arm: その拍に着く位置。点の間は直線で動く。null はそこで手を離す
@@ -14,7 +15,7 @@ const HOWS = ['pick', 'hammer', 'pull', 'slide', 'harm', 'mute'];
 
 export function parseScore(text) {
   const t = text.trim();
-  if (!t) throw new Error('演奏データが空です');
+  if (!t) throw new Error(T('演奏データが空です'));
   return t[0] === '{' || t[0] === '[' ? fromJSON(t) : fromTab(t);
 }
 
@@ -24,26 +25,26 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 export function fromJSON(src) {
   let o = src;
   if (typeof src === 'string') {
-    try { o = JSON.parse(src); } catch (e) { throw new Error('JSONとして読めません: ' + e.message); }
+    try { o = JSON.parse(src); } catch (e) { throw new Error(T('JSONとして読めません: {0}', e.message)); }
   }
   if (Array.isArray(o)) o = { notes: o };
-  if (!o || !Array.isArray(o.notes)) throw new Error('notes の配列がありません');
+  if (!o || !Array.isArray(o.notes)) throw new Error(T('notes の配列がありません'));
   const notes = o.notes.map((n, i) => {
     if (Array.isArray(n)) n = { t: n[0], s: n[1], f: n[2], d: n[3], v: n[4] };
     const bad = m => { throw new Error(`notes[${i}]: ${m}`); };
-    if (!n || typeof n !== 'object') bad('音符ではありません');
-    if (!(Number.isFinite(n.t) && n.t >= 0)) bad('t(拍)は0以上の数値です');
-    if (!(Number.isInteger(n.s) && n.s >= 1 && n.s <= 6)) bad('s(弦)は1〜6の整数です');
-    if (!(Number.isFinite(n.f) && n.f >= 0 && n.f <= FRETS)) bad(`f(フレット)は0〜${FRETS}です`);
-    if (n.how != null && !HOWS.includes(n.how)) bad(`how は ${HOWS.join(' / ')} のどれかです`);
-    if (n.bend != null && !(Array.isArray(n.bend) && n.bend.every(b => Array.isArray(b) && b.length === 2 && b.every(Number.isFinite)))) bad('bend は [[拍, 半音], …] です');
+    if (!n || typeof n !== 'object') bad(T('音符ではありません'));
+    if (!(Number.isFinite(n.t) && n.t >= 0)) bad(T('t(拍)は0以上の数値です'));
+    if (!(Number.isInteger(n.s) && n.s >= 1 && n.s <= 6)) bad(T('s(弦)は1〜6の整数です'));
+    if (!(Number.isFinite(n.f) && n.f >= 0 && n.f <= FRETS)) bad(T('f(フレット)は0〜{0}です', FRETS));
+    if (n.how != null && !HOWS.includes(n.how)) bad(T('how は {0} のどれかです', HOWS.join(' / ')));
+    if (n.bend != null && !(Array.isArray(n.bend) && n.bend.every(b => Array.isArray(b) && b.length === 2 && b.every(Number.isFinite)))) bad(T('bend は [[拍, 半音], …] です'));
     return {
       ...n, d: Number.isFinite(n.d) && n.d > 0 ? n.d : 1, v: Number.isFinite(n.v) ? clamp(n.v, 0, 1) : 0.7,
       how: n.how ?? 'pick', pm: clamp(+n.pm || 0, 0, 1), vib: clamp(+n.vib || 0, 0, 2),
     };
   });
   const arm = o.arm ?? [];
-  if (!(Array.isArray(arm) && arm.every(a => Array.isArray(a) && a.length === 2 && Number.isFinite(a[0]) && a[0] >= 0 && (a[1] === null || Number.isFinite(a[1]))))) throw new Error('arm は [[拍, mm], …] です(離すときは null)');
+  if (!(Array.isArray(arm) && arm.every(a => Array.isArray(a) && a.length === 2 && Number.isFinite(a[0]) && a[0] >= 0 && (a[1] === null || Number.isFinite(a[1]))))) throw new Error(T('arm は [[拍, mm], …] です(離すときは null)'));
   const end = Math.max(notes.reduce((m, n) => Math.max(m, n.t + n.d), 0), ...arm.map(a => a[0]));
   return {
     arm: arm.map(([t, v]) => [t, v === null ? null : clamp(v, ARM_DOWN, ARM_UP)]).sort((a, b) => a[0] - b[0]),
@@ -67,7 +68,7 @@ export function fromTab(text) {
   const flush = () => {
     const w = Math.max(0, ...Object.values(block).map(r => r.length));
     if (!w) return;
-    if (!names.some(n => n in block)) throw new Error('弦の行がない段があります');
+    if (!names.some(n => n in block)) throw new Error(T('弦の行がない段があります'));
     for (const n in rows) rows[n] += (block[n] ?? '').padEnd(w, '-');
     block = {};
   };
@@ -91,19 +92,19 @@ export function fromTab(text) {
       block[n] = m[2].replace(/\|/g, '').replace(/\s+$/, '').replace(/ /g, '-');
       return;
     }
-    throw new Error(`${i + 1}行目を読めません: ${line.slice(0, 30)}`);
+    throw new Error(T('{0}行目を読めません: {1}', i + 1, line.slice(0, 30)));
   });
   flush();
   const q = 4 / unit; // 1文字あたりの拍
   const width = rows.e.length;
-  if (!width) throw new Error('TAB譜の行が見つかりません(例: e|--0--3--|)');
+  if (!width) throw new Error(T('TAB譜の行が見つかりません(例: e|--0--3--|)'));
   const notes = [];
   names.forEach((name, si) => {
     const r = rows[name];
     let last = null, i = 0, link = null;
     const close = at => { if (last && last.d == null) last.d = Math.max(q * 0.5, (at - last.c) * q); };
     const add = (c, f, how) => {
-      if (f > FRETS) throw new Error(`${si + 1}弦: ${f}フレットはありません(最大${FRETS})`);
+      if (f > FRETS) throw new Error(T('{0}弦: {1}フレットはありません(最大{2})', si + 1, f, FRETS));
       close(c);
       const g = parseInt(rows.V[c]);
       last = { t: c * q, c, s: si + 1, f, d: null, v: g >= 1 ? 0.15 + g * 0.09 : c * q % 1 === 0 ? 0.76 : 0.66, how, pm: rows.P[c] && rows.P[c] !== '-' ? 0.55 : 0, vib: 0, dir: (c * q * 4) % 2 >= 1 ? -1 : 1 };
@@ -128,10 +129,10 @@ export function fromTab(text) {
       }
       if (ch === 'x' || ch === 'X') { add(i, 0, 'mute'); last.v *= 0.8; }
       else if (ch === '.') close(i);
-      else if (!last) throw new Error(`${si + 1}弦: 「${ch}」の前に音がありません`);
+      else if (!last) throw new Error(T('{0}弦: 「{1}」の前に音がありません', si + 1, ch));
       else if (ch === '~') { last.vib = 0.35; last.vibAt ??= (i - last.c) * q; }
       else if ('hp/\\br'.includes(ch)) link = { h: 'hammer', p: 'pull', '/': 'slide', '\\': 'slide', b: 'b', r: 'r' }[ch];
-      else throw new Error(`${si + 1}弦: 「${ch}」は使えない記号です`);
+      else throw new Error(T('{0}弦: 「{1}」は使えない記号です', si + 1, ch));
       i++;
     }
     close(r.length);
@@ -149,7 +150,7 @@ export function fromTab(text) {
       const n = Math.max(1, Math.round(q * 4));
       for (let i = 0; i < n; i++) arm.push([(c + (i + .5) / n) * q, base - 0.16, 1], [(c + (i + 1) / n) * q, base + 0.06, 1]);
       if (rows.W[c + 1] !== '~') arm.push([(c + 1) * q + 0.02, base, 1]);
-    } else throw new Error(`アームの行: 「${ch}」は使えない記号です`);
+    } else throw new Error(T('アームの行: 「{0}」は使えない記号です', ch));
   });
   for (const n of notes) delete n.c;
   notes.sort((a, b) => a.t - b.t || b.s - a.s);
@@ -276,9 +277,9 @@ export function finger(pitches, hand, busy = new Set()) {
 export function fromMidi(buf, name = '') {
   const d = new DataView(buf), u8 = new Uint8Array(buf);
   const tag = p => String.fromCharCode(...u8.subarray(p, p + 4));
-  if (u8.length < 14 || tag(0) !== 'MThd') throw new Error('MIDIファイルではありません');
+  if (u8.length < 14 || tag(0) !== 'MThd') throw new Error(T('MIDIファイルではありません'));
   const div = d.getUint16(12);
-  if (div & 0x8000) throw new Error('SMPTE形式のMIDIには対応していません');
+  if (div & 0x8000) throw new Error(T('SMPTE形式のMIDIには対応していません'));
   const parts = new Map(); // "トラック:チャンネル"
   const tempos = [];
   let p = 8 + d.getUint32(4), tr = 0;
@@ -313,7 +314,7 @@ export function fromMidi(buf, name = '') {
     p = end; tr++;
   }
   const cand = [...parts.values()].filter(g => g.c !== 9 && g.notes.length);
-  if (!cand.length) throw new Error('音符の入ったトラックがありません');
+  if (!cand.length) throw new Error(T('音符の入ったトラックがありません'));
   const rank = g => g.notes.length + (g.prog >= 24 && g.prog <= 31 ? 1e6 : 0);
   const g = cand.sort((a, b) => rank(b) - rank(a))[0];
   tempos.sort((a, b) => a[0] - b[0]);

@@ -1,13 +1,18 @@
 // ギターの絵と、実際の弦の変位の表示。寸法は 648mm スケールの実寸比。
 import { FRETS } from './score.js';
+import { stroke } from './strum.js';
+import { HELD } from './fretboard.js';
+import { T } from './i18n.js';
 
 const W = 1240, H = 270, X0 = 34, K = 1.7, Y0 = 72, GAP = 21;
-const NS = 'http://www.w3.org/2000/svg';
 const mx = mm => X0 + mm * K;
 const fretMm = f => 648 * (1 - 2 ** (-f / 12));
+const SWING = 4; // 弦の変位 [mm] を絵で何単位に見せるか
+const PICK = { near: 25, far: 250, rest: 52 }; // ピックを動かせる範囲(ブリッジからの距離 [mm])と、置き場所の高さ
 export const stringY = s => Y0 + (s - 1) * GAP;
 
-export function drawGuitar(host) {
+/** onPick: ピックをつまんだ・動かした・弦を横切った・離したときの受け口 */
+export function drawGuitar(host, onPick) {
   const top = Y0 - 15, bot = Y0 + 5 * GAP + 15, x1 = mx(fretMm(FRETS)) + 8, bx = mx(648);
   const frets = Array.from({ length: FRETS }, (_, i) => `<rect x="${mx(fretMm(i + 1)) - 1.5}" y="${top}" width="3" height="${bot - top}" fill="#d9dde0"/>`).join('');
   const dot = (f, y) => `<circle cx="${(mx(fretMm(f)) + mx(fretMm(f - 1))) / 2}" cy="${y}" r="5" fill="#2a1c12"/>`;
@@ -27,11 +32,11 @@ export function drawGuitar(host) {
     ${single(162, 'n')}${single(98.4, 'm')}${hb}
     <rect x="${bx - 6}" y="${top - 4}" width="54" height="${bot - top + 8}" rx="4" fill="#aeb4b8"/>
     ${[1, 2, 3, 4, 5, 6].map(s => `<rect x="${bx - 2}" y="${stringY(s) - 7}" width="38" height="14" rx="3" fill="#dfe3e5"/>`).join('')}
-  </svg><canvas></canvas><div class="pick" title="ピック位置"></div><div class="arm"><b></b><i id="arm" role="slider" tabindex="0" aria-label="アーム" aria-valuemin="-1.6" aria-valuemax="0.4" aria-valuenow="0"></i></div>`;
+  </svg><canvas></canvas><div class="pick" title="${T('ピック。ドラッグして弦を弾く')}"></div><div class="arm"><b></b><i id="arm" role="slider" tabindex="0" aria-label="${T('アーム')}" aria-valuemin="-1.6" aria-valuemax="0.4" aria-valuenow="0"></i></div>`;
   const svg = host.querySelector('svg'), cv = host.querySelector('canvas'), pick = host.querySelector('.pick'), arm = host.querySelector('.arm');
   let armAt = null;
   const g = cv.getContext('2d');
-  let last = null;
+  let last = null, holds = [];
   const env = new Float32Array(6 * 96);
 
   const paint = () => {
@@ -40,19 +45,25 @@ export function drawGuitar(host) {
     if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(w * H / W * dpr); }
     g.setTransform(k * dpr, 0, 0, k * dpr, 0, 0);
     g.clearRect(0, 0, W, H);
+    holds.forEach((f, s) => {
+      if (f < 1) return;
+      const a = mx(fretMm(f - 1)), b = mx(fretMm(f));
+      g.beginPath(); g.arc((a + b) / 2, stringY(s + 1), Math.min(9.5, (b - a) / 2 - 1), 0, 7);
+      g.fillStyle = HELD; g.fill();
+    });
     for (let s = 0; s < 6; s++) {
       const y = stringY(s + 1), wd = [1.3, 1.6, 2, 2.4, 2.9, 3.5][s];
       if (last) {
         // 残像: 直近の振れ幅を帯で描く
         g.beginPath();
-        for (let i = 0; i < 96; i++) g.lineTo(mx(i / 95 * 648), y - env[s * 96 + i] * 8);
-        for (let i = 95; i >= 0; i--) g.lineTo(mx(i / 95 * 648), y + env[s * 96 + i] * 8);
-        g.fillStyle = 'rgba(255,255,255,.4)'; g.fill();
+        for (let i = 0; i < 96; i++) g.lineTo(mx(i / 95 * 648), y - env[s * 96 + i] * SWING);
+        for (let i = 95; i >= 0; i--) g.lineTo(mx(i / 95 * 648), y + env[s * 96 + i] * SWING);
+        g.fillStyle = 'rgba(255,255,255,.22)'; g.fill();
       }
       const line = (dy, c, lw) => {
         g.beginPath();
         g.moveTo(0, y + dy);
-        for (let i = 0; i < 96; i++) g.lineTo(mx(i / 95 * 648), y + dy - (last ? last[s * 96 + i] : 0) * 8);
+        for (let i = 0; i < 96; i++) g.lineTo(mx(i / 95 * 648), y + dy - (last ? last[s * 96 + i] : 0) * SWING);
         g.strokeStyle = c; g.lineWidth = lw; g.lineJoin = 'round'; g.stroke();
       };
       line(2.5, 'rgba(0,0,0,.28)', wd);
@@ -62,8 +73,40 @@ export function drawGuitar(host) {
   };
   let prev = new Float32Array(6 * 96);
   new ResizeObserver(paint).observe(host);
+
+  // ピックは先端の位置で扱う。y は「1弦の線 = 0、6弦の線 = 5」
+  let grip = null;
+  const lift = y => { pick.style.top = `${y / H * 100}%`; };
+  const where = e => {
+    const r = svg.getBoundingClientRect(), k = W / r.width;
+    const x = (e.clientX - r.left) * k + grip.dx, y = Math.min(H - 12, Math.max(28, (e.clientY - r.top) * k + grip.dy));
+    return { x: Math.min(PICK.far, Math.max(PICK.near, 648 - (x - X0) / K)), y: (y - Y0) / GAP, t: e.timeStamp };
+  };
+  pick.addEventListener('pointerdown', e => {
+    if (grip || (e.pointerType === 'mouse' && e.button)) return;
+    e.stopPropagation(); e.preventDefault();
+    pick.setPointerCapture(e.pointerId);
+    const r = svg.getBoundingClientRect(), k = W / r.width;
+    grip = { id: e.pointerId, dx: parseFloat(pick.style.left) / 100 * W - (e.clientX - r.left) * k, dy: parseFloat(pick.style.top) / 100 * H - (e.clientY - r.top) * k };
+    grip.at = where(e);
+    onPick.grab();
+  });
+  pick.addEventListener('pointermove', e => {
+    if (e.pointerId !== grip?.id) return;
+    const { list, at } = stroke(e, grip.at, where);
+    grip.at = at;
+    lift(Y0 + at.y * GAP);
+    onPick.move(at.x);
+    if (list.length) onPick.pluck(list.map(l => [l.t, l.s, l.v, l.x / 1000]));
+  });
+  const letGo = e => { if (e.pointerId === grip?.id) { grip = null; onPick.release(); } };
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) pick.addEventListener(t, letGo);
+  lift(PICK.rest);
+
   return {
-    update(viz) {
+    /** held: 弦ごとに押さえているフレット(0 は押さえていない) */
+    update(viz, held = []) {
+      holds = held;
       for (let i = 0; i < viz.length; i++) env[i] = Math.max(Math.abs(viz[i] - prev[i]) / 2, env[i] * .8);
       prev = viz; last = viz; paint();
     },

@@ -1,6 +1,7 @@
 // AudioContext と worklet の世話。画面からもコンソールからも同じ窓口を使う。
 import { EV, compile } from './score.js';
 import { toMessages, UNIT } from './params.js';
+import { T } from './i18n.js';
 
 export class Engine extends EventTarget {
   #boot = null; #node = null; #queue = [];
@@ -13,21 +14,21 @@ export class Engine extends EventTarget {
     return this.#boot;
   }
   async #init() {
-    if (!window.AudioWorkletNode) throw new Error('このブラウザは AudioWorklet に対応していません(https か localhost で開く必要があります)');
+    if (!window.AudioWorkletNode) throw new Error(T('このブラウザは AudioWorklet に対応していません(https か localhost で開く必要があります)'));
     // iPhone の消音スイッチが入っていても鳴らす(対応するSafariのみ)
     if (navigator.audioSession) try { navigator.audioSession.type = 'playback'; } catch { /* 使えなければ既定のまま */ }
     this.ctx ??= new AudioContext({ latencyHint: 'interactive', sampleRate: 48000 });
     this.ctx.resume();
     const res = await fetch(new URL('../engine.wasm', import.meta.url));
-    if (!res.ok) throw new Error(`engine.wasm を取得できません(${res.status})`);
+    if (!res.ok) throw new Error(T('engine.wasm を取得できません({0})', res.status));
     const wasm = this.wasm = await res.arrayBuffer();
     await this.ctx.audioWorklet.addModule(new URL('../worklet.js', import.meta.url));
     const node = new AudioWorkletNode(this.ctx, 'vguitar', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { wasm } });
     await new Promise((ok, ng) => {
       node.port.onmessage = e => e.data.type === 'ready' && ok();
-      node.onprocessorerror = () => ng(new Error('DSP を起動できませんでした'));
+      node.onprocessorerror = () => ng(new Error(T('DSP を起動できませんでした')));
     });
-    node.onprocessorerror = () => this.dispatchEvent(new CustomEvent('error', { detail: 'DSP が停止しました。再読み込みしてください' }));
+    node.onprocessorerror = () => this.dispatchEvent(new CustomEvent('error', { detail: T('DSP が停止しました。再読み込みしてください') }));
     node.port.onmessage = e => {
       const m = e.data;
       if (m.type === 'viz') this.dispatchEvent(new CustomEvent('viz', { detail: m }));
@@ -54,6 +55,8 @@ export class Engine extends EventTarget {
     this.#send({ type: 'song', ...compile(score, bpm), loop: this.loop, at });
   }
   setLoop(on) { this.loop = on; this.#send({ type: 'loop', loop: on }); }
+  /** 波形の窓を開いている間だけ、viz に波形を付けて送らせる */
+  scope(on) { this.#send({ type: 'scope', on }); }
   async play(at) { await this.start(); this.playing = true; this.#send({ type: 'play', at }); }
   stop() { this.playing = false; this.#send({ type: 'stop' }); }
 
@@ -62,8 +65,8 @@ export class Engine extends EventTarget {
     const s = string - 1;
     this.#send({ type: 'live', events: [[0, EV.BEND, s, 0, 0.004, 0], fret ? [0, EV.PRESS, s, fret, 0, 0.004] : [0, EV.LIFT, s, 0, 0, 0], [0.006, EV.PICK, s, vel, 0, 0]] });
   }
-  /** 弾かずに押さえる。鳴っている弦ならハンマリングになる */
-  press(string, fret) { this.#send({ type: 'live', events: [[0, EV.PRESS, string - 1, fret, 0, 0.003]] }); }
+  /** 弾かずに押さえる。鳴っている弦ならハンマリングになる。sec を長くすると、そっと押さえて音を立てない */
+  press(string, fret, sec = 0.003) { this.#send({ type: 'live', events: [[0, EV.PRESS, string - 1, fret, 0, sec]] }); }
   /** 指を離す。open なら一瞬触れて止めてから開放弦に、そうでなければ止めたままにする */
   release(string, open) { this.#send({ type: 'live', events: [[0, EV.DAMP, string - 1, open ? 0.06 : 1e6, 0, 0], [0.01, EV.BEND, string - 1, 0, 0.01, 0]] }); }
   slideTo(string, fret) { this.#send({ type: 'live', events: [[0, EV.PRESS, string - 1, fret, 0.05, 0.004]] }); }

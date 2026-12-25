@@ -7,6 +7,7 @@ class VGuitar extends AudioWorkletProcessor {
     this.song = null; this.idx = 0; this.pos = 0; this.playing = false;
     this.live = [];
     this.now = 0; this.tick = 0; this.busy = 0; this.span = 0; this.load = null; this.peak = 0;
+    this.scope = false; this.wave = [new Float32Array(4096), new Float32Array(4096)]; this.wp = 0; // 出力と、エフェクター前の信号
     this.port.onmessage = e => this.recv(e.data);
     this.port.postMessage({ type: 'ready' });
   }
@@ -25,6 +26,7 @@ class VGuitar extends AudioWorkletProcessor {
   }
   recv(m) {
     if (m.type === 'params') for (const [u, p, v] of m.list) this.x.vg_param(u, p, v);
+    else if (m.type === 'scope') { this.scope = m.on; for (const w of this.wave) w.fill(0); }
     else if (m.type === 'order') m.units.forEach((u, i) => this.x.vg_order(i, u));
     else if (m.type === 'live') {
       // [遅れ(秒), 種類, 弦, a, b, c]
@@ -62,6 +64,10 @@ class VGuitar extends AudioWorkletProcessor {
         if (out[c]) out[c].set(src, i);
         if (c === 0) for (let k = 0; k < step; k++) { const a = Math.abs(src[k]); if (a > this.peak) this.peak = a; }
       }
+      if (this.scope) {
+        const l = new Float32Array(mem, this.x.vg_out(0), step), d = new Float32Array(mem, this.x.vg_di(), step);
+        for (let k = 0; k < step; k++) { this.wave[0][this.wp] = l[k]; this.wave[1][this.wp] = d[k]; this.wp = (this.wp + 1) & 4095; }
+      }
       i += step; this.now += step;
       if (this.playing) this.pos += step;
     }
@@ -72,7 +78,10 @@ class VGuitar extends AudioWorkletProcessor {
     if (this.tick >= sampleRate / 40) {
       this.tick = 0;
       const viz = new Float32Array(this.x.memory.buffer, this.x.vg_viz(), 6 * 96).slice();
-      this.port.postMessage({ type: 'viz', viz, arm: this.x.vg_arm(), load: this.load, pos: this.pos / sampleRate, playing: this.playing, peak: this.peak }, [viz.buffer]);
+      const frets = [0, 1, 2, 3, 4, 5].map(s => this.x.vg_fret(s));
+      // 古い順に並べ直して渡す
+      const wave = this.scope && this.wave.map(w => { const o = new Float32Array(4096); o.set(w.subarray(this.wp)); o.set(w.subarray(0, this.wp), 4096 - this.wp); return o; });
+      this.port.postMessage({ type: 'viz', viz, frets, wave, limit: this.x.vg_limit(), arm: this.x.vg_arm(), load: this.load, pos: this.pos / sampleRate, playing: this.playing, peak: this.peak }, [viz.buffer, ...(wave || []).map(w => w.buffer)]);
       this.peak = 0;
     }
     return true;
