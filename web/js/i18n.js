@@ -51,7 +51,8 @@ export const EN = {
   'ボリューム': 'Volume', 'トーン': 'Tone', 'コイルタップ': 'Coil split', 'ピック位置': 'Pick position', 'ピックの硬さ': 'Pick stiffness', '弦高': 'Action', '弦の古さ': 'String age', 'PUとの距離': 'PU distance', 'シールド容量': 'Cable cap.', 'ハムノイズ': 'Hum', '音量': 'Level',
   // ペダル
   'ペダルボード': 'Pedalboard', '左上から順に音が通る。': 'Signal flows from the top left.', '{0}を前へ': 'Move {0} earlier', '{0}を後ろへ': 'Move {0} later', '{0}のスイッチ': '{0} switch',
-  'オートワウ': 'Auto-wah', 'コンプレッサー': 'Compressor', 'オーバードライブ': 'Overdrive', 'ディストーション': 'Distortion', 'フェイザー': 'Phaser', 'アンプ': 'Amp', 'コーラス': 'Chorus', 'フランジャー': 'Flanger', 'トレモロ': 'Tremolo', 'ディレイ': 'Delay', 'リバーブ': 'Reverb',
+  'オートワウ': 'Auto-wah', 'コンプレッサー': 'Compressor', 'オーバードライブ': 'Overdrive', 'ディストーション': 'Distortion', 'フェイザー': 'Phaser', 'アンプ': 'Amp', 'コーラス': 'Chorus', 'フランジャー': 'Flanger', 'トレモロ': 'Tremolo', 'ディレイ': 'Delay', 'リバーブ': 'Reverb', 'ダブラー': 'Doubler', 'マスターEQ': 'Master EQ', '低音': 'Low', '中音': 'Mid', '高音': 'High', '超高音': 'Air',
+  'ずれ': 'Offset', '音程の揺れ': 'Drift', '広がり': 'Width', 'ホール': 'Hall', 'プレート': 'Plate', 'スプリング': 'Spring',
   '感度': 'Sens', '周波数': 'Freq', 'ミックス': 'Mix', 'サステイン': 'Sustain', 'アタック': 'Attack', 'レベル': 'Level', 'ドライブ': 'Drive', '歪み': 'Drive', '速さ': 'Rate', '深さ': 'Depth', 'フィードバック': 'Feedback',
   '種類': 'Type', 'クリーン': 'Clean', 'クランチ': 'Crunch', 'リード': 'Lead', 'ゲイン': 'Gain', 'ベース': 'Bass', 'ミドル##音域': 'Mid', 'トレブル': 'Treble', 'マスター': 'Master', 'キャビ': 'Cab', 'マニュアル': 'Manual', '波形##揺れ': 'Shape', '丸い': 'round', '中間': 'medium', '四角い': 'square', 'タイム': 'Time', 'ピンポン': 'Ping-pong', '長さ': 'Decay', '{0} 秒': '{0} s',
   // 付属プリセット

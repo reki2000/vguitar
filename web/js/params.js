@@ -4,6 +4,8 @@ const pct = v => String(Math.round(v * 100) / 10);
 const expo = (lo, hi) => v => lo * (hi / lo) ** v;
 const hz = (lo, hi) => v => `${expo(lo, hi)(v).toFixed(2)} Hz`;
 
+const gain = v => { const d = Math.round(240 * (v - .5)) / 10; return `${d > 0 ? '+' : ''}${d.toFixed(1)} dB`; };
+
 export const GUITAR = [
   { key: 'switch', p: 0, def: 1, min: 1, max: 5, step: 1 },
   { key: 'volume', p: 1, def: 1, name: T('ボリューム') },
@@ -35,8 +37,12 @@ export const UNITS = [
   { id: 'chorus', unit: 7, name: T('コーラス'), bg: '#57b7d4', ink: '#07202a', knobs: [knob('rate', '速さ', .5, hz(.1, 6)), knob('depth', '深さ', .5), knob('mix', 'ミックス', .7)] },
   { id: 'flanger', unit: 8, name: T('フランジャー'), bg: '#7a57b8', ink: '#fff', knobs: [knob('rate', '速さ', .3, hz(.04, 5)), knob('depth', '深さ', .7), knob('manual', 'マニュアル', .4, v => `${(expo(.6, 7)(v)).toFixed(1)} ms`), knob('fb', 'フィードバック', .6)] },
   { id: 'trem', unit: 9, name: T('トレモロ'), bg: '#c9b28a', ink: '#241a08', knobs: [knob('rate', '速さ', .6, hz(1, 14)), knob('depth', '深さ', .6), knob('shape', '波形##揺れ', .2, v => T(v < .33 ? '丸い' : v < .67 ? '中間' : '四角い'))] },
+  { id: 'double', unit: 12, name: T('ダブラー'), bg: '#2f9e8f', ink: '#fff', knobs: [knob('time', 'ずれ', .4, v => `${expo(10, 40)(v).toFixed(0)} ms`), knob('drift', '音程の揺れ', .4), knob('width', '広がり', 1), knob('mix', 'ミックス', .7)] },
   { id: 'delay', unit: 10, name: T('ディレイ'), bg: '#f1f1ee', ink: '#1a1a1c', knobs: [knob('time', 'タイム', .65, v => `${Math.round(expo(40, 1200)(v))} ms`), knob('fb', 'フィードバック', .35), knob('tone', 'トーン', .5), knob('mix', 'ミックス', .3), sw('pp', 'ピンポン', 0)] },
-  { id: 'reverb', unit: 11, name: T('リバーブ'), bg: '#c4495f', ink: '#fff', knobs: [knob('decay', '長さ', .4, v => T('{0} 秒', expo(.4, 9)(v).toFixed(1))), knob('tone', 'トーン', .5), knob('mix', 'ミックス', .25)] },
+  { id: 'reverb', unit: 11, name: T('リバーブ'), bg: '#c4495f', ink: '#fff', knobs: [knob('decay', '長さ', .4, v => T('{0} 秒', expo(.4, 9)(v).toFixed(1))), knob('tone', 'トーン', .5), knob('mix', 'ミックス', .25),
+    { key: 'type', name: T('種類'), def: 0, choices: [T('ホール'), T('プレート'), T('スプリング')] }] },
+  // 並べ替えの対象にせず、いつも最後に置く。すべて中央なら素通し
+  { id: 'eq', unit: 13, name: T('マスターEQ'), bg: '#d8dde0', ink: '#14181b', fixed: true, knobs: [knob('low', '低音', .5, gain), knob('mid', '中音', .5, gain), knob('high', '高音', .5, gain), knob('air', '超高音', .5, gain), knob('level', '音量', .5, gain)] },
 ];
 export const UNIT = Object.fromEntries(UNITS.map(u => [u.id, u]));
 
@@ -46,7 +52,7 @@ export const show = (k, v) => k.fmt ? k.fmt(v) : k.choices ? k.choices[v] : pct(
 export function blank() {
   return {
     guitar: Object.fromEntries(GUITAR.map(g => [g.key, g.def])),
-    fx: Object.fromEntries(UNITS.map(u => [u.id, { on: u.id === 'amp', ...Object.fromEntries(u.knobs.map(k => [k.key, k.def])) }])),
+    fx: Object.fromEntries(UNITS.map(u => [u.id, { on: u.id === 'amp' || !!u.fixed, ...Object.fromEntries(u.knobs.map(k => [k.key, k.def])) }])),
     order: UNITS.map(u => u.id),
   };
 }
@@ -69,7 +75,10 @@ export function normalize(raw) {
   }
   if (Array.isArray(r.order)) {
     const seen = [...new Set(r.order)].filter(id => UNIT[id]);
-    s.order = [...seen, ...s.order.filter(id => !seen.includes(id))];
+    // 後から増えたペダルは、既定の並びでの隣が書いてあればそのすぐ後ろ、なければ末尾に入れる
+    const given = new Set(seen);
+    s.order.forEach((id, i) => { if (!given.has(id)) seen.splice(given.has(s.order[i - 1]) ? seen.indexOf(s.order[i - 1]) + 1 : seen.length, 0, id); });
+    s.order = [...seen.filter(id => !UNIT[id].fixed), ...seen.filter(id => UNIT[id].fixed)];
   }
   return s;
 }
@@ -91,12 +100,12 @@ export const PRESETS = [
   P('ハーフトーン・カッティング', { switch: 2, pickPos: 90, pickHard: .75 }, { comp: { sustain: .5, attack: .5, level: .55 }, amp: { type: 0, gain: .45, bass: .4, mid: .5, treble: .62 }, reverb: { decay: .2, mix: .12 } }),
   P('クランチ・リズム', { switch: 1, pickPos: 95 }, { amp: { type: 1, gain: .5, bass: .5, mid: .6, treble: .52, master: .5 }, reverb: { decay: .25, mix: .12 } }),
   P('ブルース・リード', { switch: 5, tone: .8, pickHard: .5 }, { od: { drive: .5, tone: .5, level: .62 }, amp: { type: 1, gain: .42, bass: .48, mid: .65, treble: .5 }, delay: { time: .62, fb: .25, mix: .18 }, reverb: { decay: .4, mix: .2 } }),
-  P('ハードロック', { switch: 1, pickHard: .8, pickPos: 80 }, { od: { drive: .15, tone: .6, level: .7 }, amp: { type: 2, gain: .5, bass: .58, mid: .5, treble: .55, master: .45 }, reverb: { decay: .2, mix: .08 } }),
+  P('ハードロック', { switch: 1, pickHard: .8, pickPos: 80 }, { od: { drive: .15, tone: .6, level: .7 }, amp: { type: 2, gain: .5, bass: .58, mid: .5, treble: .55, master: .45 }, double: { time: .4, drift: .35, width: 1, mix: .6 }, reverb: { decay: .2, mix: .08 } }),
   P('歌うリード', { switch: 1, tone: .75 }, { od: { drive: .35, tone: .5, level: .65 }, amp: { type: 2, gain: .55, bass: .5, mid: .7, treble: .48 }, delay: { time: .68, fb: .38, mix: .28, pp: 1 }, reverb: { decay: .5, mix: .22 } }),
   P('ジェットフランジャー', { switch: 1 }, { dist: { dist: .5, tone: .45, level: .4 }, amp: { type: 1, gain: .25 }, flanger: { rate: .2, depth: .85, manual: .45, fb: .75 }, reverb: { decay: .3, mix: .12 } }),
   P('轟音シューゲイズ', { switch: 4 }, { dist: { dist: .75, tone: .4, level: .45 }, amp: { type: 0, gain: .5, treble: .45 }, chorus: { rate: .25, depth: .8, mix: .8 }, delay: { time: .72, fb: .5, mix: .4, pp: 1 }, reverb: { decay: .8, mix: .6 } }),
   P('70年代フェイズ', { switch: 5 }, { od: { drive: .25, tone: .5, level: .6 }, phaser: { rate: .3, depth: .7, fb: .35 }, amp: { type: 1, gain: .3 }, delay: { time: .7, fb: .35, mix: .25 }, reverb: { mix: .2 } }),
-  P('サーフ・トレモロ', { switch: 1, split: 1, pickPos: 60 }, { amp: { type: 0, gain: .45, treble: .62 }, trem: { rate: .65, depth: .6, shape: .1 }, reverb: { decay: .55, tone: .7, mix: .5 } }),
+  P('サーフ・トレモロ', { switch: 1, split: 1, pickPos: 60 }, { amp: { type: 0, gain: .45, treble: .62 }, trem: { rate: .65, depth: .6, shape: .1 }, reverb: { decay: .45, tone: .7, mix: .5, type: 2 } }),
   P('オートワウ・ファンク', { switch: 4 }, { wah: { sens: .5, freq: .4, q: .45 }, comp: { sustain: .4 }, amp: { type: 0, gain: .5 }, reverb: { decay: .2, mix: .1 } }),
   P('直結(アンプなし)', { switch: 5 }, { amp: { on: false } }),
 ];

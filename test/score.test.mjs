@@ -75,6 +75,11 @@ test('設定の正規化', () => {
   assert.equal(s.order[0], 'reverb');
   assert.equal(s.order.length, blank().order.length);
   assert.deepEqual(normalize(null), blank());
+  // ダブラーとマスターEQ がなかった頃の保存データ: 隣の後ろに入り、マスターEQ は最後
+  const old = normalize({ order: ['delay', 'trem', 'reverb', 'wah', 'comp', 'od', 'dist', 'phaser', 'amp', 'chorus', 'flanger'] }).order;
+  assert.equal(old[old.indexOf('trem') + 1], 'double');
+  assert.equal(old.at(-1), 'eq');
+  assert.equal(normalize({ order: ['eq', 'reverb'] }).order.at(-1), 'eq');
 });
 
 test('音名で書いたメロディが、同じ高さ・拍のTAB譜になる', () => {

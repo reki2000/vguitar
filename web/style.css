@@ -71,12 +71,14 @@ details p{margin:0 0 8px;max-width:52em}code{background:var(--deep);padding:0 4p
 .foot{width:44px;min-height:28px;padding:0;background:rgba(0,0,0,.24);border-radius:5px;display:grid;place-items:center}.foot:hover{background:rgba(0,0,0,.34)}
 .foot i{width:12px;height:12px;border-radius:50%;background:#3a0d0d;box-shadow:0 0 0 2px rgba(0,0,0,.4)}
 .foot[aria-pressed=true] i{background:#ff3b30;box-shadow:0 0 0 2px rgba(0,0,0,.4),0 0 10px 3px #ff6b5e}
-.ks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 4px}.amp .wide{grid-column:1/-1}.ks .k{letter-spacing:-.06em}
+.ks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 4px}.pedal .wide{grid-column:1/-1}.ks .k{letter-spacing:-.06em}
 /* オフのペダルは、色味だけ残して暗く沈める */
 .pedal{transition:background-color .15s,color .15s}
 .pedal:not(.live){background:color-mix(in srgb,var(--c) 24%,#1c1e22);color:#c3c7ca;box-shadow:inset 0 0 0 1px rgba(255,255,255,.09)}.squeeze{display:inline-block;transform-origin:0 50%;white-space:nowrap}
 .pedal:not(.live) .mv{background:rgba(255,255,255,.08)}
 .pedal:not(.live) .ks{opacity:.6}
+/* マスターEQ: 最後に固定した横長の帯 */
+.fixed{grid-column:1/-1;display:flex;align-items:center;gap:4px 14px}.fixed .mv{display:none}.fixed header{flex:0 0 150px;padding:0}.fixed .ks{flex:1;grid-template-columns:repeat(5,minmax(0,1fr))}
 
 /* 横バー: スマホとタブレット(条件は knob.js の BAR と同じ) */
 @media(max-width:1180px),(max-height:500px){
@@ -87,9 +89,9 @@ details p{margin:0 0 8px;max-width:52em}code{background:var(--deep);padding:0 4p
 .k:has(.dial) .kn{left:7px}.k output{right:7px}
 .k:has(.sw){display:flex;align-items:center;gap:6px}
 #master{width:120px}
-.ks .k{grid-column:1/-1}.amp .k:not(.wide),.delay .k:nth-last-child(-n+2){grid-column:auto}.k:has(.sw){gap:4px}.pedal h3{font-size:12px;letter-spacing:-.05em}.pedal .mv{width:21px}.foot{width:32px}
+.ks .k{grid-column:1/-1}.fixed .ks .k{grid-column:auto}.amp .k:not(.wide),.delay .k:nth-last-child(-n+2){grid-column:auto}.k:has(.sw){gap:4px}.pedal h3{font-size:12px;letter-spacing:-.05em}.pedal .mv{width:21px}.foot{width:32px}
 }
-@media(max-width:1180px){.seg button{font-size:11px;padding:0}}
+@media(max-width:1180px){.seg button{flex:1 1 auto;font-size:11px;padding:0;letter-spacing:-.06em}}
 @media(max-width:1000px){#pedals{grid-template-columns:repeat(4,minmax(0,1fr))}.knobs{--w:150px}}
 @media(max-width:1000px) and (min-height:1100px){:root{--h:36px}.pedal .mv,.foot,.pedal .seg button{min-height:34px}#pedals{gap:8px}}
 @media(max-width:600px){
@@ -99,6 +101,7 @@ body>header{flex-wrap:wrap;gap:5px}body>header>button{padding:0 6px}h1{font-size
 .under{grid-template-columns:minmax(0,1fr)}.controls{border-radius:0;padding:4px var(--x) 6px}
 .five legend{font-size:12px}#five{flex:1;grid-template-columns:repeat(5,minmax(0,1fr))}.five output{flex:0 1 96px}
 #pedals{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.fixed{display:block}.fixed .ks{grid-template-columns:repeat(2,minmax(0,1fr))}.fixed .k:last-child{grid-column:1/-1}
 }
 
 .arm{--r:0deg;position:absolute;left:92.6%;top:77%;width:24%;height:0;transform:translateX(-100%) rotate(calc(-2deg - var(--r)));transform-origin:100% 50%;pointer-events:none}

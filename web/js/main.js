@@ -69,7 +69,7 @@ for (const d of GUITAR) {
 const pedals = {};
 for (const u of UNITS) {
   const el = document.createElement('article');
-  el.className = `pedal ${u.id}`;
+  el.className = `pedal ${u.id}${u.fixed ? ' fixed' : ''}`;
   el.style.cssText = `--c:${u.bg};--i:${u.ink}`;
   el.innerHTML = `<header><h3><span class="squeeze">${u.name}</span></h3><button type="button" class="mv" aria-label="${T('{0}を前へ', u.name)}">←</button><button type="button" class="mv" aria-label="${T('{0}を後ろへ', u.name)}">→</button><button type="button" class="foot"><i></i></button></header><div class="ks"></div>`;
   const [back, fwd] = el.querySelectorAll('.mv'), foot = el.querySelector('.foot');
@@ -80,7 +80,7 @@ for (const u of UNITS) {
   });
   const move = (d, b) => {
     const o = state.order, i = o.indexOf(u.id), j = i + d;
-    if (j < 0 || j >= o.length) return;
+    if (j < 0 || j >= o.length || UNIT[o[j]].fixed) return;
     [o[i], o[j]] = [o[j], o[i]];
     engine.apply(state); paintPedals(); touched(); b.focus();
   };
@@ -97,7 +97,7 @@ function paintPedals() {
     p.el.classList.toggle('live', on);
     p.foot.setAttribute('aria-pressed', String(on));
     p.foot.setAttribute('aria-label', T('{0}のスイッチ', UNIT[id].name));
-    p.back.disabled = i === 0; p.fwd.disabled = i === UNITS.length - 1;
+    p.back.disabled = i === 0; p.fwd.disabled = i === UNITS.length - 1 || !!UNIT[state.order[i + 1]].fixed;
   });
 }
 

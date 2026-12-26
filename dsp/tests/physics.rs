@@ -234,11 +234,73 @@ fn lead_amp_keeps_dynamics_and_its_gain_knob_works() {
     assert!(hard - soft > 2.0 && hot - clean > 3.0);
 }
 
+/// 単発の音を通し、鳴り終わるまでの [左, 右] を返す
+fn through(unit: usize, p: &[f64], secs: f64) -> [Vec<f64>; 2] {
+    let mut e = Engine::new(SR);
+    e.set_param(unit, 0, 1.0);
+    for (i, v) in p.iter().enumerate() { e.set_param(unit, i + 1, *v); }
+    e.event(2, 2, 0.6, 0.0, 0.0);
+    let mut o = [vec![], vec![]];
+    while (o[0].len() as f64) < secs * SR {
+        if (o[0].len() as f64) >= 0.2 * SR { e.event(1, 2, 1e6, 0.0, 0.0); }
+        e.render(BLOCK);
+        for c in 0..2 { o[c].extend(e.out[c].iter().map(|v| *v as f64)); }
+    }
+    o
+}
+
+#[test]
+fn reverb_types_ring_and_fade_at_similar_loudness() {
+    let mut tails = vec![];
+    for ty in 0..3 {
+        let [l, r] = through(11, &[0.4, 0.5, 0.6, ty as f64], 5.0);
+        let at = |a: f64, b: f64| rms(&l[(a * SR) as usize..(b * SR) as usize]);
+        let (tail, late) = (at(0.5, 0.8), at(4.5, 5.0));
+        println!("reverb {ty}: tail {:.1} dB late {:.1} dB, L-R {:.4}", 20.0 * tail.log10(), 20.0 * late.log10(), rms(&l.iter().zip(&r).map(|(a, b)| a - b).collect::<Vec<_>>()));
+        assert!(late < 0.05 * tail, "never fades");
+        tails.push(tail);
+    }
+    let (lo, hi) = tails.iter().fold((f64::MAX, 0.0f64), |a, v| (a.0.min(*v), a.1.max(*v)));
+    assert!(lo > 1e-4 && hi / lo < 2.5, "{tails:?}");
+}
+
+#[test]
+fn doubler_widens_without_getting_louder() {
+    let corr = |p: &[f64]| {
+        let [l, r] = through(12, p, 0.2);
+        let (l, r) = (&l[2400..], &r[2400..]);
+        (l.iter().zip(r).map(|(a, b)| a * b).sum::<f64>() / l.len() as f64 / rms(l) / rms(r), rms(l))
+    };
+    let ((c0, dry), (c1, wide), (c2, _)) = (corr(&[0.4, 0.4, 1.0, 0.0]), corr(&[0.4, 0.4, 1.0, 0.8]), corr(&[0.4, 0.4, 0.0, 0.8]));
+    println!("correlation dry {c0:.2} wide {c1:.2} narrow {c2:.2}, level {:.1} dB", 20.0 * (wide / dry).log10());
+    assert!(c0 > 0.999 && c1 < 0.8 && c2 > 0.99 && (0.6..1.5).contains(&(wide / dry)));
+}
+
+#[test]
+fn master_eq_is_transparent_at_center_and_moves_each_band() {
+    let run = |p: [f64; 5]| through(13, &p, 0.5)[0][2400..].to_vec();
+    let mut off = Engine::new(SR);
+    off.event(2, 2, 0.6, 0.0, 0.0);
+    let flat = run([0.5; 5]);
+    let bright = |x: &[f64]| rms(&x.windows(2).map(|w| w[1] - w[0]).collect::<Vec<_>>()) / rms(x);
+    let (hi, air, lv) = (run([0.5, 0.5, 0.9, 0.5, 0.5]), run([0.5, 0.5, 0.5, 1.0, 0.5]), run([0.5, 0.5, 0.5, 0.5, 0.25]));
+    let mut plain = vec![];
+    while plain.len() < flat.len() + 2400 {
+        if plain.len() as f64 >= 0.2 * SR { off.event(1, 2, 1e6, 0.0, 0.0); }
+        off.render(BLOCK);
+        plain.extend(off.out[0].iter().map(|v| *v as f64));
+    }
+    let diff = rms(&flat.iter().zip(&plain[2400..]).map(|(a, b)| a - b).collect::<Vec<_>>()) / rms(&flat);
+    println!("flat diff {diff:.5}, brightness {:.3} {:.3} {:.3}, level {:.1} dB", bright(&flat), bright(&hi), bright(&air), 20.0 * (rms(&lv) / rms(&flat)).log10());
+    assert!(diff < 0.01 && bright(&hi) > 1.2 * bright(&flat) && bright(&air) > bright(&flat));
+    assert!((20.0 * (rms(&lv) / rms(&flat)).log10() + 6.0).abs() < 0.3);
+}
+
 /// 乱打しても発散しない
 #[test]
 fn survives_abuse() {
     let mut e = Engine::new(SR);
-    for u in 1..=11 { e.set_param(u, 0, 1.0); for p in 1..8 { e.set_param(u, p, 1.0); } }
+    for u in 1..=vguitar_dsp::UNITS { e.set_param(u, 0, 1.0); for p in 1..8 { e.set_param(u, p, 1.0); } }
     let mut r = 12345u32;
     let mut rnd = || { r = r.wrapping_mul(1664525).wrapping_add(1013904223); (r >> 8) as f64 / (1u32 << 24) as f64 };
     for _ in 0..4000 {
@@ -267,7 +329,7 @@ fn survives_abuse() {
 #[test]
 fn speed() {
     let mut e = Engine::new(SR);
-    for u in 1..=11 { e.set_param(u, 0, 1.0); for p in 1..8 { e.set_param(u, p, 0.5); } }
+    for u in 1..=vguitar_dsp::UNITS { e.set_param(u, 0, 1.0); for p in 1..8 { e.set_param(u, p, 0.5); } }
     for s in 0..6 { e.event(2, s, 0.8, 0.0, 0.0); }
     let t = std::time::Instant::now();
     run(&mut e, 2.0);
