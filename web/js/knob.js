@@ -7,9 +7,9 @@ export function knob({ name, value, def, min = 0, max = 1, step = 0, toggle, cho
   const el = document.createElement('div');
   el.className = 'k';
   if (toggle) {
-    el.innerHTML = '<button type="button" class="sw" role="switch"></button><span class="kn"></span>';
+    el.innerHTML = '<button type="button" class="sw" role="switch"></button><span class="kn"><span class="squeeze"></span></span>';
     const b = el.firstChild;
-    el.lastChild.textContent = name;
+    el.lastChild.firstChild.textContent = name;
     b.setAttribute('aria-label', name);
     const set = v => { value = +!!v; b.setAttribute('aria-checked', String(!!value)); };
     b.onclick = () => { set(!value); onInput(value); };

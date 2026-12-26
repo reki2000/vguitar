@@ -71,7 +71,7 @@ for (const u of UNITS) {
   const el = document.createElement('article');
   el.className = `pedal ${u.id}`;
   el.style.cssText = `--c:${u.bg};--i:${u.ink}`;
-  el.innerHTML = `<header><h3>${u.name}</h3><button type="button" class="mv" aria-label="${T('{0}を前へ', u.name)}">←</button><button type="button" class="mv" aria-label="${T('{0}を後ろへ', u.name)}">→</button><button type="button" class="foot"><i></i></button></header><div class="ks"></div>`;
+  el.innerHTML = `<header><h3><span class="squeeze">${u.name}</span></h3><button type="button" class="mv" aria-label="${T('{0}を前へ', u.name)}">←</button><button type="button" class="mv" aria-label="${T('{0}を後ろへ', u.name)}">→</button><button type="button" class="foot"><i></i></button></header><div class="ks"></div>`;
   const [back, fwd] = el.querySelectorAll('.mv'), foot = el.querySelector('.foot');
   const ks = u.knobs.map((k, i) => {
     const c = knob({ ...k, value: state.fx[u.id][k.key], fmt: v => show(k, v), onInput: v => { state.fx[u.id][k.key] = v; engine.param(u.unit, i + 1, v); touched(); } });
@@ -100,6 +100,15 @@ function paintPedals() {
     p.back.disabled = i === 0; p.fwd.disabled = i === UNITS.length - 1;
   });
 }
+
+/** 欄に入りきらない名前は、隣のボタンに重ならないよう横幅だけ縮める */
+function squeeze() {
+  const els = [...document.querySelectorAll('#pedals .squeeze')];
+  for (const e of els) e.style.transform = '';
+  const k = els.map(e => e.parentElement.clientWidth / e.offsetWidth);
+  els.forEach((e, i) => { if (k[i] < 1) e.style.transform = `scaleX(${k[i]})`; });
+}
+addEventListener('resize', squeeze); document.fonts.ready.then(squeeze); document.fonts.addEventListener('loadingdone', squeeze);
 
 // ───────── プリセット ─────────
 

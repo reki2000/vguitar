@@ -61,7 +61,7 @@ export function createFretboard({ box, engine, wake }) {
     const top = h * RULER, c = w / count, row = (h - top) / 6;
     g.fillStyle = '#0a2a33'; g.fillRect(0, 0, w, top);
     g.fillStyle = '#dfae69'; g.fillRect(0, top, w, h - top);
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${Math.min(18, top * .55)}px sans-serif`;
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${Math.min(18, top * .55)}px Outfit,sans-serif`;
     for (let i = 0; i < count; i++) {
       const f = first + i, x = (i + .5) * c, bar = [...touches.values()].some(t => t.s === null && t.i === i);
       if (bar) { g.fillStyle = '#ffe14d'; g.fillRect(i * c, 0, c, top); g.fillStyle = 'rgba(255,225,77,.5)'; g.fillRect(x - 14, top, 28, h - top); }

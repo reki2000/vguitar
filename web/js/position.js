@@ -20,7 +20,7 @@ export function createPosition({ el, onInput }) {
     g.fillStyle = '#fbf7ea'; g.fillRect(c - 4, 0, 4, h);
     g.fillStyle = 'rgba(60,35,10,.45)';
     for (let f = 1; f <= FRETS; f++) g.fillRect((f + 1) * c - 1, 0, 1.5, h);
-    g.fillStyle = 'rgba(42,28,18,.55)'; g.font = '700 11px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = 'rgba(42,28,18,.55)'; g.font = '700 11px Outfit,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     if (!dots.length) for (const f of [3, 5, 7, 9, 12, 15, 17, 19, 21]) g.fillText(f, (f + .5) * c, h / 2);
     const [a, b] = win;
     g.fillStyle = 'rgba(8,30,38,.62)'; g.fillRect(0, 0, a * c, h); g.fillRect((b + 1) * c, 0, w, h);
