@@ -12,6 +12,8 @@
 <header>
   <h1>vguitar</h1>
   <button type="button" id="perform">弾く</button>
+  <button type="button" id="scope">波形</button>
+  <button type="button" id="lang"></button>
   <div class="presets">
     <select id="preset" aria-label="プリセット"></select>
     <button type="button" id="save">保存</button>
@@ -51,10 +53,18 @@
           <button type="button" id="load">このデータを使う</button>
         </details>
         <details><summary>使い方</summary>
+          <div lang="ja">
           <p>TABは1文字が16分音符。<code>5h7</code> ハンマリング、<code>7p5</code> プリング、<code>5/7</code> スライド、<code>7b9r7</code> チョーキングと戻し、<code>~</code> ビブラート、<code>&lt;12&gt;</code> ハーモニクス、<code>x</code> ブラッシング、<code>.</code> 音を止める。<code>P|</code> の行の <code>x</code> はパームミュート、<code>V|</code> の行の1〜9は強さ。<code>W|</code> の行はアームで、0〜9が下げる深さ、<code>^</code> 上げる、<code>~</code> 揺らす、<code>r</code> 手を離す。</p>
           <p>JSONは <code>{"bpm":120,"notes":[{"t":0,"s":6,"f":3,"d":1,"v":0.8,"how":"pick"}]}</code>。<code>t</code> と <code>d</code> は拍、<code>s</code> は弦、<code>f</code> はフレット。</p>
-          <p>指板を押すとその場で鳴る。押したまま横に動かすとスライド、縦でチョーキング。パソコンのキーは下の段から6・5・4・3弦の0〜9フレット、スペースで再生と停止。アームは先をつかんで上下に動かすか、<code>-</code> キー(下げる)と、その右のキー(上げる)。離すと戻る。</p>
+          <p>指板を押すとその場で鳴る。ピックをドラッグして弦を横切ると、速さに応じた強さで鳴る。ピックを持っている間は、キーや別の指は押さえるだけになる。押したまま横に動かすとスライド、縦でチョーキング。パソコンのキーは下の段から6・5・4・3弦の0〜9フレット、スペースで再生と停止。アームは先をつかんで上下に動かすか、<code>-</code> キー(下げる)と、その右のキー(上げる)。離すと戻る。</p>
           <p>「弾く」は両手で演奏する画面。左手は「コード」「指板」「ソロ」から選び、右手で弦をなぞる。指板では、横へ滑らせるとグリッサンド、縦に揺らすとビブラート。上のフレット番号に触れるとセーハ。ネックの絵をなぞるとポジションが変わる。パソコンでは1〜8キーがコード(Shiftを足すと後半の8個。指板では1〜9がセーハ)、上下の矢印キーがストローク。</p>
+          </div>
+          <div lang="en">
+          <p>In tab, one character is a 16th note. <code>5h7</code> hammer-on, <code>7p5</code> pull-off, <code>5/7</code> slide, <code>7b9r7</code> bend and release, <code>~</code> vibrato, <code>&lt;12&gt;</code> harmonic, <code>x</code> dead note, <code>.</code> stop the note. An <code>x</code> on the <code>P|</code> line is a palm mute, and 1–9 on the <code>V|</code> line set how hard to pick. The <code>W|</code> line is the arm: 0–9 set how far to dive, <code>^</code> raises, <code>~</code> shakes, <code>r</code> lets go.</p>
+          <p>JSON looks like <code>{"bpm":120,"notes":[{"t":0,"s":6,"f":3,"d":1,"v":0.8,"how":"pick"}]}</code>. <code>t</code> and <code>d</code> are in beats, <code>s</code> is the string and <code>f</code> the fret.</p>
+          <p>Press the fretboard to play a note. Drag the pick across the strings to pluck them; faster is louder. While you hold the pick, keys and other fingers only fret. Move sideways while pressing to slide, up or down to bend. On a computer keyboard, the rows from the bottom up are frets 0–9 of strings 6, 5, 4 and 3, and Space plays or stops. Drag the tip of the arm up or down, or use the <code>-</code> key (dive) and the key to its right (raise). It returns when you let go.</p>
+          <p>“Perform” is a screen for playing with both hands. Choose Chords, Fretboard or Solo for the left hand and strum with the right. On the fretboard, slide sideways for a glissando and shake up and down for vibrato. Touch a fret number at the top for a barre. Drag along the small neck to change position. On a computer, keys 1–8 are the chords (add Shift for the other eight; in Fretboard, 1–9 are barres) and the up and down arrows strum.</p>
+          </div>
         </details>
         </div>
       </div>

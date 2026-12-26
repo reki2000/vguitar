@@ -1,5 +1,6 @@
 // ソロ画面の中身。スケールの音だけを並べ、触れた瞬間に鳴らす。
 import { scaleGrid } from './scales.js';
+import { T } from './i18n.js';
 
 const MAX = 3; // チョーキングの上限 [半音]
 /** 縦のずれ [マスの高さ=1] → 半音。上下どちらでも上がる */
@@ -73,7 +74,7 @@ export function createSolo({ box, engine, wake }) {
       grid = scaleGrid(root, scale, base, rows, cols);
       grid.flat().forEach((n, i) => {
         cells[i].firstChild.textContent = n.name; cells[i].classList.toggle('root', n.root);
-        cells[i].title = `${n.s}弦${n.f}フレット`;
+        cells[i].title = T('{0}弦{1}フレット', n.s, n.f);
       });
       const all = grid.flat(), fs = all.map(n => n.f);
       return { range: [Math.min(...fs), Math.max(...fs)], roots: all.filter(n => n.root).map(n => [n.s, n.f]) };

@@ -1,41 +1,42 @@
 // 音作りのパラメータ一覧。unit と p の番号は dsp/src/lib.rs / fx.rs と対応する。
+import { T } from './i18n.js';
 const pct = v => String(Math.round(v * 100) / 10);
 const expo = (lo, hi) => v => lo * (hi / lo) ** v;
 const hz = (lo, hi) => v => `${expo(lo, hi)(v).toFixed(2)} Hz`;
 
 export const GUITAR = [
   { key: 'switch', p: 0, def: 1, min: 1, max: 5, step: 1 },
-  { key: 'volume', p: 1, def: 1, name: 'ボリューム' },
-  { key: 'tone', p: 2, def: 1, name: 'トーン' },
-  { key: 'split', p: 3, def: 0, toggle: true, name: 'コイルタップ' },
-  { key: 'pickPos', p: 5, def: 110, min: 25, max: 250, step: 1, name: 'ピック位置', fmt: v => `${Math.round(v)} mm` },
-  { key: 'pickHard', p: 6, def: 0.6, name: 'ピックの硬さ' },
-  { key: 'action', p: 7, def: 1.8, min: 0.8, max: 3, step: 0.1, name: '弦高', fmt: v => `${v.toFixed(1)} mm` },
-  { key: 'age', p: 8, def: 0.2, name: '弦の古さ' },
-  { key: 'puGap', p: 10, def: 3, min: 1.8, max: 6, step: 0.1, name: 'PUとの距離', fmt: v => `${v.toFixed(1)} mm` },
-  { key: 'cable', p: 4, def: 500, min: 100, max: 2500, step: 50, name: 'シールド容量', fmt: v => `${Math.round(v)} pF` },
-  { key: 'hum', p: 9, def: 0, name: 'ハムノイズ' },
-  { key: 'master', p: 11, def: 0.7, name: '音量' },
+  { key: 'volume', p: 1, def: 1, name: T('ボリューム') },
+  { key: 'tone', p: 2, def: 1, name: T('トーン') },
+  { key: 'split', p: 3, def: 0, toggle: true, name: T('コイルタップ') },
+  { key: 'pickPos', p: 5, def: 110, min: 25, max: 250, step: 1, name: T('ピック位置'), fmt: v => `${Math.round(v)} mm` },
+  { key: 'pickHard', p: 6, def: 0.6, name: T('ピックの硬さ') },
+  { key: 'action', p: 7, def: 1.8, min: 0.8, max: 3, step: 0.1, name: T('弦高'), fmt: v => `${v.toFixed(1)} mm` },
+  { key: 'age', p: 8, def: 0.2, name: T('弦の古さ') },
+  { key: 'puGap', p: 10, def: 3, min: 1.8, max: 6, step: 0.1, name: T('PUとの距離'), fmt: v => `${v.toFixed(1)} mm` },
+  { key: 'cable', p: 4, def: 500, min: 100, max: 2500, step: 50, name: T('シールド容量'), fmt: v => `${Math.round(v)} pF` },
+  { key: 'hum', p: 9, def: 0, name: T('ハムノイズ') },
+  { key: 'master', p: 11, def: 0.7, name: T('音量') },
 ];
 
-const knob = (key, name, def, fmt) => ({ key, name, def, fmt });
-const sw = (key, name, def) => ({ key, name, def, toggle: true });
+const knob = (key, name, def, fmt) => ({ key, name: T(name), def, fmt });
+const sw = (key, name, def) => ({ key, name: T(name), def, toggle: true });
 
 // ノブの並び順がそのまま p = 1, 2, … になる
 export const UNITS = [
-  { id: 'wah', unit: 1, name: 'オートワウ', bg: '#46505a', ink: '#fff', knobs: [knob('sens', '感度', .5), knob('freq', '周波数', .4), knob('q', 'Q', .5), knob('mix', 'ミックス', 1)] },
-  { id: 'comp', unit: 2, name: 'コンプレッサー', bg: '#2f6fb5', ink: '#fff', knobs: [knob('sustain', 'サステイン', .45), knob('attack', 'アタック', .4), knob('level', 'レベル', .5)] },
-  { id: 'od', unit: 3, name: 'オーバードライブ', bg: '#3f9b57', ink: '#fff', knobs: [knob('drive', 'ドライブ', .5), knob('tone', 'トーン', .5), knob('level', 'レベル', .6)] },
-  { id: 'dist', unit: 4, name: 'ディストーション', bg: '#ee7a1f', ink: '#1b1206', knobs: [knob('dist', '歪み', .5), knob('tone', 'トーン', .45), knob('level', 'レベル', .5)] },
-  { id: 'phaser', unit: 6, name: 'フェイザー', bg: '#f3c934', ink: '#1b1706', knobs: [knob('rate', '速さ', .35, hz(.06, 8)), knob('depth', '深さ', .6), knob('fb', 'フィードバック', .3), knob('mix', 'ミックス', 1)] },
-  { id: 'amp', unit: 5, name: 'アンプ', bg: '#1a1a1c', ink: '#f4f1ea', knobs: [
-    { key: 'type', name: '種類', def: 0, choices: ['クリーン', 'クランチ', 'リード'] },
-    knob('gain', 'ゲイン', .5), knob('bass', 'ベース', .5), knob('mid', 'ミドル', .5), knob('treble', 'トレブル', .5), knob('master', 'マスター', .5), sw('cab', 'キャビ', 1)] },
-  { id: 'chorus', unit: 7, name: 'コーラス', bg: '#57b7d4', ink: '#07202a', knobs: [knob('rate', '速さ', .5, hz(.1, 6)), knob('depth', '深さ', .5), knob('mix', 'ミックス', .7)] },
-  { id: 'flanger', unit: 8, name: 'フランジャー', bg: '#7a57b8', ink: '#fff', knobs: [knob('rate', '速さ', .3, hz(.04, 5)), knob('depth', '深さ', .7), knob('manual', 'マニュアル', .4, v => `${(expo(.6, 7)(v)).toFixed(1)} ms`), knob('fb', 'フィードバック', .6)] },
-  { id: 'trem', unit: 9, name: 'トレモロ', bg: '#c9b28a', ink: '#241a08', knobs: [knob('rate', '速さ', .6, hz(1, 14)), knob('depth', '深さ', .6), knob('shape', '波形', .2, v => v < .33 ? '丸い' : v < .67 ? '中間' : '四角い')] },
-  { id: 'delay', unit: 10, name: 'ディレイ', bg: '#f1f1ee', ink: '#1a1a1c', knobs: [knob('time', 'タイム', .65, v => `${Math.round(expo(40, 1200)(v))} ms`), knob('fb', 'フィードバック', .35), knob('tone', 'トーン', .5), knob('mix', 'ミックス', .3), sw('pp', 'ピンポン', 0)] },
-  { id: 'reverb', unit: 11, name: 'リバーブ', bg: '#c4495f', ink: '#fff', knobs: [knob('decay', '長さ', .4, v => `${expo(.4, 9)(v).toFixed(1)} 秒`), knob('tone', 'トーン', .5), knob('mix', 'ミックス', .25)] },
+  { id: 'wah', unit: 1, name: T('オートワウ'), bg: '#46505a', ink: '#fff', knobs: [knob('sens', '感度', .5), knob('freq', '周波数', .4), knob('q', 'Q', .5), knob('mix', 'ミックス', 1)] },
+  { id: 'comp', unit: 2, name: T('コンプレッサー'), bg: '#2f6fb5', ink: '#fff', knobs: [knob('sustain', 'サステイン', .45), knob('attack', 'アタック', .4), knob('level', 'レベル', .5)] },
+  { id: 'od', unit: 3, name: T('オーバードライブ'), bg: '#3f9b57', ink: '#fff', knobs: [knob('drive', 'ドライブ', .5), knob('tone', 'トーン', .5), knob('level', 'レベル', .6)] },
+  { id: 'dist', unit: 4, name: T('ディストーション'), bg: '#ee7a1f', ink: '#1b1206', knobs: [knob('dist', '歪み', .5), knob('tone', 'トーン', .45), knob('level', 'レベル', .5)] },
+  { id: 'phaser', unit: 6, name: T('フェイザー'), bg: '#f3c934', ink: '#1b1706', knobs: [knob('rate', '速さ', .35, hz(.06, 8)), knob('depth', '深さ', .6), knob('fb', 'フィードバック', .3), knob('mix', 'ミックス', 1)] },
+  { id: 'amp', unit: 5, name: T('アンプ'), bg: '#1a1a1c', ink: '#f4f1ea', knobs: [
+    { key: 'type', name: T('種類'), def: 0, choices: [T('クリーン'), T('クランチ'), T('リード')] },
+    knob('gain', 'ゲイン', .5), knob('bass', 'ベース', .5), knob('mid', 'ミドル##音域', .5), knob('treble', 'トレブル', .5), knob('master', 'マスター', .5), sw('cab', 'キャビ', 1)] },
+  { id: 'chorus', unit: 7, name: T('コーラス'), bg: '#57b7d4', ink: '#07202a', knobs: [knob('rate', '速さ', .5, hz(.1, 6)), knob('depth', '深さ', .5), knob('mix', 'ミックス', .7)] },
+  { id: 'flanger', unit: 8, name: T('フランジャー'), bg: '#7a57b8', ink: '#fff', knobs: [knob('rate', '速さ', .3, hz(.04, 5)), knob('depth', '深さ', .7), knob('manual', 'マニュアル', .4, v => `${(expo(.6, 7)(v)).toFixed(1)} ms`), knob('fb', 'フィードバック', .6)] },
+  { id: 'trem', unit: 9, name: T('トレモロ'), bg: '#c9b28a', ink: '#241a08', knobs: [knob('rate', '速さ', .6, hz(1, 14)), knob('depth', '深さ', .6), knob('shape', '波形##揺れ', .2, v => T(v < .33 ? '丸い' : v < .67 ? '中間' : '四角い'))] },
+  { id: 'delay', unit: 10, name: T('ディレイ'), bg: '#f1f1ee', ink: '#1a1a1c', knobs: [knob('time', 'タイム', .65, v => `${Math.round(expo(40, 1200)(v))} ms`), knob('fb', 'フィードバック', .35), knob('tone', 'トーン', .5), knob('mix', 'ミックス', .3), sw('pp', 'ピンポン', 0)] },
+  { id: 'reverb', unit: 11, name: T('リバーブ'), bg: '#c4495f', ink: '#fff', knobs: [knob('decay', '長さ', .4, v => T('{0} 秒', expo(.4, 9)(v).toFixed(1))), knob('tone', 'トーン', .5), knob('mix', 'ミックス', .25)] },
 ];
 export const UNIT = Object.fromEntries(UNITS.map(u => [u.id, u]));
 
@@ -84,6 +85,7 @@ export function toMessages(s) {
 }
 
 const P = (name, guitar, fx) => ({ name, state: normalize({ guitar, fx: Object.fromEntries(Object.entries(fx).map(([k, v]) => [k, { on: true, ...v }])) }) });
+// name は曲や伴奏から引く鍵でもあるので日本語のまま持ち、画面に出すときに T() を通す
 export const PRESETS = [
   P('きらめくクリーン', { switch: 4 }, { comp: { sustain: .4, level: .5 }, amp: { type: 0, gain: .35, bass: .5, mid: .45, treble: .6 }, chorus: { rate: .4, depth: .45, mix: .6 }, reverb: { decay: .45, mix: .28 } }),
   P('ハーフトーン・カッティング', { switch: 2, pickPos: 90, pickHard: .75 }, { comp: { sustain: .5, attack: .5, level: .55 }, amp: { type: 0, gain: .45, bass: .4, mid: .5, treble: .62 }, reverb: { decay: .2, mix: .12 } }),

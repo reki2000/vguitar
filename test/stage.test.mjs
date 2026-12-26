@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ROOTS, TYPES, TYPE_GROUPS, pc, split, voicing, voicings, placeOf, fingers, keyChords } from '../web/js/chords.js';
-import { crossed, strength, wobble } from '../web/js/stage.js';
+import { wobble } from '../web/js/stage.js';
+import { crossed, strength, stroke } from '../web/js/strum.js';
 import { SCALES, scaleGrid, backing, backingEvents } from '../web/js/scales.js';
+import { trigger } from '../web/js/scope.js';
 import { bendOf, columnOf } from '../web/js/solo.js';
 import { OPEN } from '../web/js/score.js';
 
@@ -97,4 +99,21 @@ test('タブレット用の6段×8マスも、全キー×全スケールで埋�
 test('コードのビブラートは小さな動きを無視し、半音で頭打ち', () => {
   assert.equal(wobble(8), 0);
   assert.ok(wobble(-35) === 0.5 && wobble(500) === 1);
+});
+test('ポインタの動きを弦を弾く動作に直す: 触れて鳴らした弦は繰り返さず、先頭は待たせない', () => {
+  const where = e => e, run = (from, ...es) => stroke({ getCoalescedEvents: () => es }, from, where);
+  const { list, at } = run({ x: 100, y: -.5, t: 0 }, { x: 100, y: 1.5, t: 10 }, { x: 90, y: 2.5, t: 20 });
+  assert.deepEqual(list.map(l => l.s), [1, 2, 3]);
+  assert.ok(list[0].t === 0 && list[2].t > list[1].t && list[2].x === 90 && list.every(l => l.v < 0));
+  assert.equal(at.y, 2.5);
+  assert.deepEqual(run({ x: 0, y: .1, t: 0, last: 1 }, { x: 0, y: -.5, t: 10 }).list, []);
+  assert.ok(run({ x: 0, y: .5, t: 0 }, { x: 0, y: -.5, t: 10 }).list[0].v > 0);
+});
+test('波形の窓は、弦の信号の山にそろえて切り出し、範囲をはみ出さない', () => {
+  const n = 960, di = Float32Array.from({ length: 4096 }, (_, i) => Math.sin(i / 60) * (i === 2000 ? 2 : 1));
+  const at = trigger(di, n);
+  assert.ok(at >= 0 && at + n <= 4096);
+  assert.ok(trigger(new Float32Array(4096), n) === 0);
+  di[4000] = 9;
+  assert.ok(trigger(di, n) + n <= 4096);
 });

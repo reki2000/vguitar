@@ -1,6 +1,7 @@
 // 伴奏の再生。計算は別スレッドで先に済ませるので、弾いている間の負荷にはならない。
 import { backingEvents } from './scales.js';
 import { PRESETS, UNIT, toMessages } from './params.js';
+import { T } from './i18n.js';
 
 const TONE = { ballad: 'きらめくクリーン', rock: 'クランチ・リズム', shuffle: 'クランチ・リズム' };
 const LEVEL = { ballad: 0.6, rock: 0.4, shuffle: 0.45 };
@@ -16,7 +17,7 @@ export class Backing {
     const job = this.#job, key = [root, scale, style].join();
     try {
       await this.engine.start();
-      const buf = this.#cache.get(key) ?? await this.#render(root, scale, style, p => job === this.#job && tell(`伴奏を準備中 ${Math.round(p * 100)}%`));
+      const buf = this.#cache.get(key) ?? await this.#render(root, scale, style, p => job === this.#job && tell(T('伴奏を準備中 {0}%', Math.round(p * 100))));
       if (job !== this.#job) return;
       this.#cache.set(key, buf);
       if (this.#cache.size > 4) this.#cache.delete(this.#cache.keys().next().value);
@@ -27,7 +28,7 @@ export class Backing {
       this.engine.out.gain.setTargetAtTime(0.65, ctx.currentTime, 0.03);
       this.#src.start();
       tell(null);
-    } catch (e) { if (job === this.#job) tell(`伴奏を用意できません: ${e.message}`); }
+    } catch (e) { if (job === this.#job) tell(T('伴奏を用意できません: {0}', e.message)); }
   }
   stop() {
     this.#job++;
@@ -41,7 +42,7 @@ export class Backing {
     const { events, length } = backingEvents(root, scale, style);
     const w = this.#worker = new Worker(new URL('../render-worker.js', import.meta.url));
     return new Promise((ok, ng) => {
-      w.onerror = e => ng(new Error(e.message || '計算用のスレッドを起動できません'));
+      w.onerror = e => ng(new Error(e.message || T('計算用のスレッドを起動できません')));
       w.onmessage = ({ data: m }) => {
         if (m.progress) return progress(m.progress);
         w.terminate();

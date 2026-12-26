@@ -1,11 +1,12 @@
 // ポジション選び。細いネックの絵を左右になぞって、弾く場所を決める。
 import { FRETS } from './score.js';
+import { T } from './i18n.js';
 
 /** onInput(fret): 窓の左端のフレット(0 = 開放の位置) */
 export function createPosition({ el, onInput }) {
   el.innerHTML = '<canvas></canvas>';
   el.setAttribute('role', 'slider'); el.tabIndex = 0;
-  el.setAttribute('aria-label', 'ポジション'); el.setAttribute('aria-valuemin', 0); el.setAttribute('aria-valuemax', FRETS);
+  el.setAttribute('aria-label', T('ポジション')); el.setAttribute('aria-valuemin', 0); el.setAttribute('aria-valuemax', FRETS);
   const cv = el.firstChild, g = cv.getContext('2d');
   let win = [0, 4], dots = [], grab = null, sent = null;
   // 左端の1マスは開放弦
@@ -48,7 +49,7 @@ export function createPosition({ el, onInput }) {
     /** 窓 [最初, 最後] と、中に出す点 [[弦, フレット], …] */
     set(first, last, marks = []) {
       win = [first, last]; dots = marks;
-      el.setAttribute('aria-valuenow', first); el.setAttribute('aria-valuetext', `${first}〜${last}フレット`);
+      el.setAttribute('aria-valuenow', first); el.setAttribute('aria-valuetext', T('{0}〜{1}フレット', first, last));
       draw();
     },
     /** 矢印キーの動き方を変える(コードは次の押さえ方へ飛ぶ) */

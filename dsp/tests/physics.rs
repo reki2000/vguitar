@@ -216,6 +216,24 @@ fn arm_dives_each_string_by_its_own_stiffness_and_returns() {
     assert!(drops[2] < 2.0 * drops[0], "plain G dives furthest");
 }
 
+/// リードアンプが常に潰れきっていると、強弱もゲインのノブも効かず、和音が割れて聞こえる
+#[test]
+fn lead_amp_keeps_dynamics_and_its_gain_knob_works() {
+    let level = |gain: f64, vel: f64| {
+        let mut e = Engine::new(SR);
+        for (p, v) in [1.0, 2.0, gain, 0.5, 0.5, 0.5, 0.5, 1.0].into_iter().enumerate() { e.set_param(5, p, v); }
+        e.event(0, 4, 2.0, 0.0, 0.004);
+        run(&mut e, 0.03);
+        for s in [4, 5] { e.event(2, s, vel, 0.0, 0.0); }
+        let mut x = vec![];
+        for _ in 0..190 { e.render(BLOCK); x.extend(e.out[0].iter().map(|v| *v as f64)); }
+        20.0 * rms(&x).log10()
+    };
+    let (soft, hard, clean, hot) = (level(0.5, 0.25), level(0.5, 1.0), level(0.1, 0.5), level(0.9, 0.5));
+    println!("soft {soft:.1} hard {hard:.1} / gain .1 {clean:.1} gain .9 {hot:.1} dB");
+    assert!(hard - soft > 2.0 && hot - clean > 3.0);
+}
+
 /// 乱打しても発散しない
 #[test]
 fn survives_abuse() {

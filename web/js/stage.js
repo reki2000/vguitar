@@ -5,6 +5,8 @@ import { createSolo } from './solo.js';
 import { createFretboard } from './fretboard.js';
 import { createPosition } from './position.js';
 import { Backing } from './backing.js';
+import { stroke } from './strum.js';
+import { T } from './i18n.js';
 import { ROOTS, TYPES, TYPE_GROUPS, split, label, voicing, voicings, placeOf, keyChords, pc } from './chords.js';
 
 const KEY = 'vguitar:stage';
@@ -15,23 +17,10 @@ const MUTE = 0.76; // 弦の領域のうち、ここから右がパームミュ�
 const SIZE = { phone: { frets: 6, rows: 4, cols: 7 }, tablet: { frets: 12, rows: 6, cols: 8 } };
 const sizeName = () => Math.min(innerWidth, innerHeight) >= 600 ? 'tablet' : 'phone';
 
-/**
- * 直前の位置 y0 から y1 へなぞったときに横切る弦。
- * 位置は「1弦の線 = 0、6弦の線 = 5」。戻り値は [弦1..6, 途中のどこで横切ったか0..1]
- */
-export function crossed(y0, y1) {
-  const out = [];
-  if (y1 > y0) { for (let i = Math.max(0, Math.floor(y0) + 1); i <= Math.min(5, y1); i++) out.push([i + 1, (i - y0) / (y1 - y0)]); }
-  else for (let i = Math.min(5, Math.ceil(y0) - 1); i >= Math.max(0, y1); i--) out.push([i + 1, (y0 - i) / (y0 - y1)]);
-  return out;
-}
-/** なぞる速さ [弦/秒] → 弾く強さ */
-export const strength = v => Math.min(1, Math.max(0.3, 0.3 + 0.2 * Math.log2(1 + v / 8)));
-
 /** コードのマスで指を動かした量 [px] → 全弦のビブラート [半音] */
 export const wobble = dy => Math.min(1, Math.max(0, Math.abs(dy) - 10) / 50);
 
-export function createStage({ engine, presets, usePreset, preset, setSwitch, toggleFx, state, wake, onClose }) {
+export function createStage({ engine, presets, usePreset, preset, setSwitch, toggleFx, state, wake, onClose, scope }) {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
   const int = (v, lo, hi, def) => Number.isInteger(v) && v >= lo && v <= hi ? v : def;
   let key = 'C';
@@ -56,38 +45,39 @@ export function createStage({ engine, presets, usePreset, preset, setSwitch, tog
   const el = document.createElement('div');
   el.className = 'stage';
   el.hidden = true;
-  const roots = (id, cls, name, minor) => `<select id="${id}" class="${cls}" aria-label="${name}">${ROOTS.map(r => `<option value="${r}">キー ${label(r)}</option>`).join('')}${minor ? ROOTS.map(r => `<option value="${r}m">キー ${label(r + 'm')}</option>`).join('') : ''}</select>`;
+  const roots = (id, cls, name, minor) => `<select id="${id}" class="${cls}" aria-label="${name}">${ROOTS.map(r => `<option value="${r}">${T('キー {0}', label(r))}</option>`).join('')}${minor ? ROOTS.map(r => `<option value="${r}m">${T('キー {0}', label(r + 'm'))}</option>`).join('') : ''}</select>`;
   el.innerHTML = `
     <div class="s-bar">
-      <button type="button" class="s-close" aria-label="閉じる">×</button>
-      <div class="s-mode" role="group" aria-label="左手">${MODES.map(([m, n]) => `<button type="button" data-m="${m}">${n}</button>`).join('')}</div>
-      ${roots('s-key', 'only-chord', 'キー', true)}
-      <button type="button" class="s-latch only-chord">保つ</button>
-      <button type="button" class="s-edit only-chord">編集</button>
-      <button type="button" class="s-open only-fret">開放弦</button>
-      ${roots('s-lead', 'only-solo', 'ソロのキー')}
-      <select id="s-scale" class="only-solo" aria-label="スケール">${Object.entries(SCALES).map(([k, s]) => `<option value="${k}">${s.name}</option>`).join('')}</select>
-      <select id="s-back" class="only-solo" aria-label="伴奏">${Object.entries(BACKINGS).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select>
-      <button type="button" class="s-more" aria-expanded="false">音色</button>
+      <button type="button" class="s-close" aria-label="${T('閉じる')}">×</button>
+      <div class="s-mode" role="group" aria-label="${T('左手')}">${MODES.map(([m, n]) => `<button type="button" data-m="${m}">${T(n)}</button>`).join('')}</div>
+      ${roots('s-key', 'only-chord', T('キー'), true)}
+      <button type="button" class="s-latch only-chord">${T('保つ')}</button>
+      <button type="button" class="s-edit only-chord">${T('編集')}</button>
+      <button type="button" class="s-open only-fret">${T('開放弦')}</button>
+      ${roots('s-lead', 'only-solo', T('ソロのキー'))}
+      <select id="s-scale" class="only-solo" aria-label="${T('スケール')}">${Object.entries(SCALES).map(([k, s]) => `<option value="${k}">${T(s.name)}</option>`).join('')}</select>
+      <select id="s-back" class="only-solo" aria-label="${T('伴奏')}">${Object.entries(BACKINGS).map(([k, n]) => `<option value="${k}">${T(n)}</option>`).join('')}</select>
+      <button type="button" class="s-more" aria-expanded="false">${T('音色')}</button>
       <output class="s-info"></output>
     </div>
     <div class="s-tone">
-      <select id="s-preset" aria-label="プリセット"></select>
-      <div class="s-pu" role="group" aria-label="ピックアップ">${[5, 4, 3, 2, 1].map(i => `<button type="button" data-v="${i}">${i}</button>`).join('')}</div>
-      <div class="s-fx" role="group" aria-label="エフェクター">${FX.map(([id, n]) => `<button type="button" data-id="${id}">${n}</button>`).join('')}</div>
+      <select id="s-preset" aria-label="${T('プリセット')}"></select>
+      <div class="s-pu" role="group" aria-label="${T('ピックアップ')}">${[5, 4, 3, 2, 1].map(i => `<button type="button" data-v="${i}">${i}</button>`).join('')}</div>
+      <div class="s-fx" role="group" aria-label="${T('エフェクター')}">${FX.map(([id, n]) => `<button type="button" data-id="${id}">${T(n)}</button>`).join('')}</div>
+      <button type="button" class="s-scope">${T('波形')}</button>
     </div>
     <div class="s-form" hidden>
-      <span>変えるコードを選ぶ</span><select id="s-root" aria-label="根音">${ROOTS.map(r => `<option value="${r}">${label(r)}</option>`).join('')}</select>
-      <select id="s-type" aria-label="種類">${TYPE_GROUPS.map(([g, ts]) => `<optgroup label="${g}">${ts.map(t => `<option value="${t}">${TYPES[t].name}</option>`).join('')}</optgroup>`).join('')}</select>
+      <span>${T('変えるコードを選ぶ')}</span><select id="s-root" aria-label="${T('根音')}">${ROOTS.map(r => `<option value="${r}">${label(r)}</option>`).join('')}</select>
+      <select id="s-type" aria-label="${T('種類')}">${TYPE_GROUPS.map(([g, ts]) => `<optgroup label="${T(g)}">${ts.map(t => `<option value="${t}">${T(TYPES[t].name)}</option>`).join('')}</optgroup>`).join('')}</select>
       <output></output>
     </div>
-    <div class="s-pads" role="group" aria-label="コード">${pads.map((_, i) => `<button type="button" data-i="${i}"></button>`).join('')}</div>
-    <div class="s-fret" role="group" aria-label="指板"></div>
-    <div class="s-solo" role="group" aria-label="スケールの音"></div>
+    <div class="s-pads" role="group" aria-label="${T('コード')}">${pads.map((_, i) => `<button type="button" data-i="${i}"></button>`).join('')}</div>
+    <div class="s-fret" role="group" aria-label="${T('指板')}"></div>
+    <div class="s-solo" role="group" aria-label="${T('スケールの音')}"></div>
     <div class="s-pos"></div>
-    <div class="s-strum"><canvas></canvas><span>ここをなぞる</span><b>ミュート</b></div>
-    <div class="s-arm"><i></i><span>アーム</span></div>
-    <button type="button" class="s-mute">ミュート</button>`;
+    <div class="s-strum"><canvas></canvas><span>${T('ここをなぞる')}</span><b>${T('ミュート')}</b></div>
+    <div class="s-arm"><i></i><span>${T('アーム')}</span></div>
+    <button type="button" class="s-mute">${T('ミュート')}</button>`;
   document.body.append(el);
   const q = s => el.querySelector(s);
   const press = (b, on) => b.setAttribute('aria-pressed', String(on));
@@ -150,25 +140,11 @@ export function createStage({ engine, presets, usePreset, preset, setSwitch, tog
     draw();
   });
   strum.addEventListener('pointermove', e => {
-    let a = touches.get(e.pointerId);
+    const a = touches.get(e.pointerId);
     if (!a) return;
-    const es = e.getCoalescedEvents?.() ?? [];
-    const list = [];
-    let wait = 0;
-    for (const ev of es.length ? es : [e]) {
-      const b = where(ev), dt = Math.min(0.025, Math.max(0.001, (b.t - a.t) / 1000));
-      const v = Math.abs(b.y - a.y) / dt;
-      for (const [s, f] of crossed(a.y, b.y)) {
-        // 触れて鳴らした弦を、その直後の動きで二度鳴らさない
-        if (s === a.last) { a.last = 0; continue; }
-        list.push([wait + f * dt, s, strength(v) * (b.y > a.y ? -1 : 1), pickPos(b.x)]);
-      }
-      b.last = a.last; wait += dt; a = b;
-    }
-    // 1回の通知にまとまった動きは、間隔を保ちつつ先頭を待たせない
-    const lead = list[0]?.[0] ?? 0;
-    touches.set(e.pointerId, a); setPalm();
-    if (list.length) pluck(list.map(l => [Math.min(0.03, l[0] - lead), ...l.slice(1)]));
+    const { list, at } = stroke(e, a, where);
+    touches.set(e.pointerId, at); setPalm();
+    if (list.length) pluck(list.map(l => [l.t, l.s, l.v, pickPos(l.x)]));
     else draw();
   });
   const up = e => { if (touches.delete(e.pointerId)) { setPalm(); draw(); } };
@@ -248,10 +224,10 @@ export function createStage({ engine, presets, usePreset, preset, setSwitch, tog
     g.clearRect(0, 0, w, h);
     const shape = mode === 'chord' && now >= 0 ? shapeOf(now) : null;
     for (let s = 0; s < 6; s++) {
-      const y = (s + 0.5) / 6 * h, a = Math.min(h / 14, amp[s] * h / 40), off = mode === 'chord' && (!shape || shape[5 - s] == null);
+      const y = (s + 0.5) / 6 * h, a = Math.min(h / 24, amp[s] * h / 75), off = mode === 'chord' && (!shape || shape[5 - s] == null);
       if (a > 0.3) {
         g.beginPath(); g.moveTo(0, y - a); g.quadraticCurveTo(w * .6, y - a * .8, w, y); g.quadraticCurveTo(w * .6, y + a * .8, 0, y + a);
-        g.fillStyle = 'rgba(255,255,255,.35)'; g.fill();
+        g.fillStyle = 'rgba(255,255,255,.2)'; g.fill();
       }
       g.fillStyle = flash[s] > .05 ? '#ffe14d' : off ? 'rgba(255,240,220,.4)' : '#fbf3dd';
       g.fillRect(0, y - (1 + s * .4), w, 2 + s * .8);
@@ -271,7 +247,7 @@ export function createStage({ engine, presets, usePreset, preset, setSwitch, tog
     prev = viz; draw();
     grip.style.transform = `translateY(${-mm * 45}px)`;
     if (note) q('.s-info').textContent = note;
-    else if (load != null) q('.s-info').textContent = `遅れ 約${Math.round(engine.latency * 1000)} ms・負荷 ${Math.round(load * 100)}%`;
+    else if (load != null) q('.s-info').textContent = T('遅れ 約{0} ms・負荷 {1}%', Math.round(engine.latency * 1000), Math.round(load * 100));
   });
 
   // ───── 上の帯 ─────
@@ -289,7 +265,7 @@ export function createStage({ engine, presets, usePreset, preset, setSwitch, tog
     const c = split(pads[sel]);
     q('#s-root').value = ROOTS.find(r => pc(r) === pc(c.root));
     q('#s-type').value = c.type;
-    q('.s-form output').textContent = `${label(pads[sel])}: ${shapeOf(sel).map(f => f ?? 'x').join(' ')}(6弦から)`;
+    q('.s-form output').textContent = T('{0}: {1}(6弦から)', label(pads[sel]), shapeOf(sel).map(f => f ?? 'x').join(' '));
     paintPads(); paintPosition();
   }
   const reshape = () => { now = -2; settle(); if (editing) paintEdit(); else paintPosition(); save(); };
@@ -305,6 +281,7 @@ export function createStage({ engine, presets, usePreset, preset, setSwitch, tog
   q('#s-preset').onchange = e => usePreset(e.target.value);
   q('.s-pu').onclick = e => { const v = e.target.dataset.v; if (v) setSwitch(+v); };
   q('.s-fx').onclick = e => { const id = e.target.dataset.id; if (id) toggleFx(id); };
+  scope.addButton(q('.s-scope'));
   el.addEventListener('contextmenu', e => e.preventDefault());
 
   const fit = () => {
