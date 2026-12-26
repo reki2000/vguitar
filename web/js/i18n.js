@@ -81,6 +81,7 @@ export const EN = {
   'アルペジオ Am–F–C–G': 'Arpeggio Am–F–C–G', '刻みリフ Em': 'Chugging riff Em', 'ペンタのソロ Am': 'Pentatonic solo Am', '16分カッティング E9': '16th-note funk E9', 'カノンの主題(パッヘルベル)': 'Canon theme (Pachelbel)', 'ハーモニクスの鐘': 'Harmonic bells',
   'グリーンスリーブス(イングランド民謡)': 'Greensleeves (English folk song)', '歓喜の歌(ベートーヴェン)ロック版': 'Ode to Joy (Beethoven), rock version', 'エリーゼのために(ベートーヴェン)': 'Für Elise (Beethoven)', 'メヌエット ト長調(ペツォールト)': 'Minuet in G (Petzold)',
   '無伴奏チェロ組曲第1番 前奏曲(バッハ)冒頭': 'Cello Suite No. 1 Prelude (Bach), opening', 'トッカータ ニ短調(バッハ)冒頭': 'Toccata in D minor (Bach), opening', '山の魔王の宮殿にて(グリーグ)メタル版': 'In the Hall of the Mountain King (Grieg), metal version',
+  'カノン(パッヘルベル)ロック版': 'Canon (Pachelbel), rock version',
   '白鳥の湖 情景(チャイコフスキー)': 'Swan Lake, Scene (Tchaikovsky)', '交響曲第40番(モーツァルト)冒頭': 'Symphony No. 40 (Mozart), opening', 'アメイジング・グレイス(賛美歌)': 'Amazing Grace (hymn)', '聖者の行進(黒人霊歌)': 'When the Saints Go Marching In (spiritual)',
   'さくらさくら(日本古謡)': 'Sakura Sakura (Japanese traditional)', '荒城の月(滝廉太郎)前半': 'Kōjō no Tsuki (Rentarō Taki), first half', 'スカボロー・フェア(イングランド民謡)': 'Scarborough Fair (English folk song)', 'ジングルベル(ピアポント)': 'Jingle Bells (Pierpont)',
   'きよしこの夜(グルーバー)': 'Silent Night (Gruber)', '蛍の光(スコットランド民謡)': 'Auld Lang Syne (Scottish folk song)',

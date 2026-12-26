@@ -263,8 +263,10 @@ impl Fx for Amp {
             c.cab[2].set(Kind::Peak, sr, 420.0, 1.0, -4.5);
             c.cab[3].set(Kind::Peak, sr, 2700.0, 1.1, 5.0);
             c.cab[4].set(Kind::Peak, sr, 4300.0, 3.0, -3.0);
-            c.cab[5].set(Kind::Lp, sr, 4900.0, 0.95, 0.0);
-            c.cab[6].set(Kind::Lp, sr, 5600.0, 0.65, 0.0);
+            // 歪みの少ない音ほど上まで通して抜けを出す。リードは歪みのざらつきが目立つので控えめにする
+            let top = [1.4, 1.3, 1.18][self.ty.min(2)];
+            c.cab[5].set(Kind::Lp, sr, 4900.0 * top, 0.95, 0.0);
+            c.cab[6].set(Kind::Lp, sr, 5600.0 * top, 0.65, 0.0);
         }
     }
     fn run(&mut self, s: [f32; 2], stereo: bool) -> [f32; 2] {

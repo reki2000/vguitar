@@ -21,6 +21,7 @@ class Clash extends Error {}
 
 /**
  * o: { title, bpm, bar: 1小節の刻み数, unit: 刻みの細かさ(16 = 16分音符), parts: [part, …] }
+ * fine: 1刻みを最低何文字に分けるか。速い2桁フレットが続く曲で、隣の音を同じ弦に置けるようにする
  * arm: アームの行(W|)を刻み単位で書いた文字列。空白と | は無視
  * part は次のどちらか
  *  - { notes: 'A4/4 3.7b9/2~ r/4', pos, max, ring, power }  音名か「弦.フレット」/長さ。
@@ -30,7 +31,7 @@ class Clash extends Error {}
  *      D 全弦  U 1〜4弦  x ブラッシング  . 止める  b 最低音  P 最低音をミュート  1〜6 その弦
  */
 export function tab(o) {
-  for (const k of [1, 2, 4]) {
+  for (const k of [1, 2, 4].filter(k => k >= (o.fine ?? 1))) {
     try { return build(o, k); } catch (e) { if (!(e instanceof Clash)) throw new Error(`${o.title}: ${e.message}`); }
   }
   throw new Error(`${o.title}: 同じ弦の音がぶつかって譜面にできない`);
