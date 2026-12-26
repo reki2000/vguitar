@@ -37,7 +37,7 @@ export function createScope({ engine }) {
     g.setTransform(d, 0, 0, d, 0, 0);
     g.clearRect(0, 0, w, h);
     const n = Math.round(span / 1000 * (engine.ctx?.sampleRate ?? 48000)), at = wave ? trigger(wave[1], n) : 0;
-    g.font = '700 11px "Zen Kaku Gothic New",sans-serif'; g.textBaseline = 'top';
+    g.font = `700 11px ${getComputedStyle(document.body).fontFamily}`; g.textBaseline = 'top';
     const lane = (top, tall, data, max, color, name) => {
       const mid = top + tall / 2, k = (tall / 2 - 4) / max;
       g.fillStyle = 'rgba(255,255,255,.05)'; g.fillRect(0, top, w, tall);
@@ -76,7 +76,8 @@ export function createScope({ engine }) {
   // 帯をつまんで動かす。画面の外へは出さない
   let grab = null;
   const place = (x, y) => {
-    el.style.left = `${Math.min(innerWidth - el.offsetWidth, Math.max(0, x))}px`; el.style.top = `${Math.min(innerHeight - el.offsetHeight, Math.max(0, y))}px`;
+    const edge = parseFloat(getComputedStyle(el).getPropertyValue('--edge')) || 0, keep = (v, max) => Math.max(edge, Math.min(max - edge, v));
+    el.style.left = `${keep(x, innerWidth - el.offsetWidth)}px`; el.style.top = `${keep(y, innerHeight - el.offsetHeight)}px`;
     el.style.right = el.style.bottom = 'auto';
   };
   head.addEventListener('pointerdown', e => {

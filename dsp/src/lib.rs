@@ -9,7 +9,7 @@ use fx::Fx;
 use string::*;
 
 pub const BLOCK: usize = 128;
-pub const UNITS: usize = 11;
+pub const UNITS: usize = 13;
 pub const VIZ: usize = 96;
 
 // ギター本体(unit 0)のパラメータ番号。web/js/params.js と対応
@@ -88,6 +88,7 @@ impl Engine {
             Box::new(fx::Wah::new()), Box::new(fx::Comp::new()), Box::new(fx::Overdrive::new()), Box::new(fx::Distortion::new()),
             Box::new(fx::Amp::new()), Box::new(fx::Phaser::new()), Box::new(fx::Chorus::new(f)), Box::new(fx::Flanger::new(f)),
             Box::new(fx::Tremolo::new()), Box::new(fx::Delay::new(f)), Box::new(fx::Reverb::new(f)),
+            Box::new(fx::Doubler::new(f)), Box::new(fx::Master::new()),
         ];
         let mut e = Engine {
             sr,

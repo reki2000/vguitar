@@ -1,8 +1,8 @@
-:root{color-scheme:dark;--bg:#0f3a45;--deep:#0a2a33;--ink:#f7f5ef;--body:#ef4a37;--guard:#f7f5ef;--neck:#dfae69;--on:#ffe14d;--dark:#161719;--x:clamp(8px,1.6vw,24px)}
+:root{color-scheme:dark;--font:Outfit,"LINE Seed JP","Hiragino Sans","Noto Sans JP",sans-serif;--edge:0px;--bg:#0f3a45;--deep:#0a2a33;--ink:#f7f5ef;--body:#ef4a37;--guard:#f7f5ef;--neck:#dfae69;--on:#ffe14d;--dark:#161719;--x:clamp(8px,1.6vw,24px)}
 *{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:16px}
-body{margin:0;background:var(--bg);color:var(--ink);font:500 14px/1.5 "Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip}
-h1,h2{font-family:"Dela Gothic One","Zen Kaku Gothic New",sans-serif;font-weight:400;line-height:1.05;margin:0}
+html{scroll-padding-top:16px;overscroll-behavior-x:none}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 14px/1.5 var(--font);overflow-x:clip}
+h1,h2{font-weight:700;line-height:1.05;margin:0}h1{font-family:Michroma,var(--font);font-weight:400;letter-spacing:-.04em}
 h1{font-size:22px}h2{font-size:16px}
 button,select,input,textarea{font:inherit;color:inherit}
 button,select,.file,input[type=number],#pname{min-height:34px;border:0;border-radius:7px;padding:0 10px;background:rgba(255,255,255,.13);cursor:pointer}
@@ -12,7 +12,7 @@ button:hover,.file:hover{background:rgba(255,255,255,.22)}button:disabled{opacit
 [hidden]{display:none!important}
 textarea{width:100%;border:0;border-radius:8px;padding:12px;background:var(--deep);font:16px/1.35 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
 header{display:flex;gap:8px;align-items:center;padding:4px var(--x)}
-.presets{display:flex;gap:4px;align-items:center;flex:1}.presets button{white-space:nowrap}
+.presets{display:flex;gap:4px;align-items:center;flex:1}.presets button{white-space:nowrap;flex:none}
 #preset{flex:0 1 230px}
 html[lang=ja] details [lang=en],html[lang=en] details [lang=ja]{display:none}
 #msg{margin:0;padding:6px var(--x);background:var(--on);color:#1b1706;font-weight:700}
@@ -71,8 +71,14 @@ details p{margin:0 0 8px;max-width:52em}code{background:var(--deep);padding:0 4p
 .foot{width:44px;min-height:28px;padding:0;background:rgba(0,0,0,.24);border-radius:5px;display:grid;place-items:center}.foot:hover{background:rgba(0,0,0,.34)}
 .foot i{width:12px;height:12px;border-radius:50%;background:#3a0d0d;box-shadow:0 0 0 2px rgba(0,0,0,.4)}
 .foot[aria-pressed=true] i{background:#ff3b30;box-shadow:0 0 0 2px rgba(0,0,0,.4),0 0 10px 3px #ff6b5e}
-.ks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 4px}.amp .wide{grid-column:1/-1}.ks .k{letter-spacing:-.06em}
-.pedal:not(.live) .ks{opacity:.68}
+.ks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 4px}.pedal .wide{grid-column:1/-1}.ks .k{letter-spacing:-.06em}
+/* オフのペダルは、色味だけ残して暗く沈める */
+.pedal{transition:background-color .15s,color .15s}
+.pedal:not(.live){background:color-mix(in srgb,var(--c) 24%,#1c1e22);color:#c3c7ca;box-shadow:inset 0 0 0 1px rgba(255,255,255,.09)}.squeeze{display:inline-block;transform-origin:0 50%;white-space:nowrap}
+.pedal:not(.live) .mv{background:rgba(255,255,255,.08)}
+.pedal:not(.live) .ks{opacity:.6}
+/* マスターEQ: 最後に固定した横長の帯 */
+.fixed{grid-column:1/-1;display:flex;align-items:center;gap:4px 14px}.fixed .mv{display:none}.fixed header{flex:0 0 150px;padding:0}.fixed .ks{flex:1;grid-template-columns:repeat(5,minmax(0,1fr))}
 
 /* 横バー: スマホとタブレット(条件は knob.js の BAR と同じ) */
 @media(max-width:1180px),(max-height:500px){
@@ -83,18 +89,19 @@ details p{margin:0 0 8px;max-width:52em}code{background:var(--deep);padding:0 4p
 .k:has(.dial) .kn{left:7px}.k output{right:7px}
 .k:has(.sw){display:flex;align-items:center;gap:6px}
 #master{width:120px}
-.ks .k{grid-column:1/-1}.amp .k:not(.wide),.delay .k:nth-last-child(-n+2){grid-column:auto}.k:has(.sw){gap:4px}.pedal h3{font-size:12px;letter-spacing:-.05em}.pedal .mv{width:21px}.foot{width:32px}
-.pedal:not(.live) .ks{opacity:.75}
+.ks .k{grid-column:1/-1}.fixed .ks .k{grid-column:auto}.amp .k:not(.wide),.delay .k:nth-last-child(-n+2){grid-column:auto}.k:has(.sw){gap:4px}.pedal h3{font-size:12px;letter-spacing:-.05em}.pedal .mv{width:21px}.foot{width:32px}
 }
+@media(max-width:1180px){.seg button{flex:1 1 auto;font-size:11px;padding:0;letter-spacing:-.06em}}
 @media(max-width:1000px){#pedals{grid-template-columns:repeat(4,minmax(0,1fr))}.knobs{--w:150px}}
 @media(max-width:1000px) and (min-height:1100px){:root{--h:36px}.pedal .mv,.foot,.pedal .seg button{min-height:34px}#pedals{gap:8px}}
 @media(max-width:600px){
 :root{--x:8px}
-body>header{flex-wrap:wrap;gap:5px}body>header>button{padding:0 8px}h1{font-size:19px}#master{width:80px}.presets{order:3;flex:1 0 100%}#preset{flex:1}.pedal header{flex-wrap:nowrap}
+body>header{flex-wrap:wrap;gap:5px}body>header>button{padding:0 6px}h1{font-size:15px}#master{width:66px}.presets{order:3;flex:1 0 100%}#preset{flex:1}.pedal header{flex-wrap:nowrap}
 .scroll #neck{min-width:560px}
 .under{grid-template-columns:minmax(0,1fr)}.controls{border-radius:0;padding:4px var(--x) 6px}
 .five legend{font-size:12px}#five{flex:1;grid-template-columns:repeat(5,minmax(0,1fr))}.five output{flex:0 1 96px}
 #pedals{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.fixed{display:block}.fixed .ks{grid-template-columns:repeat(2,minmax(0,1fr))}.fixed .k:last-child{grid-column:1/-1}
 }
 
 .arm{--r:0deg;position:absolute;left:92.6%;top:77%;width:24%;height:0;transform:translateX(-100%) rotate(calc(-2deg - var(--r)));transform-origin:100% 50%;pointer-events:none}
@@ -156,3 +163,12 @@ body>header{flex-wrap:wrap;gap:5px}body>header>button{padding:0 8px}h1{font-size
 /* 弾く画面では、弦やコードを隠しすぎない大きさに */
 .staged .scope{width:264px}.staged .scope canvas{height:120px}
 #scope[aria-pressed=true]{background:var(--guard);color:#1b1206}
+
+/* 指で使う端末: 左右の端と下端は OS の「戻る」やホームの操作に使われるので、なぞる部品を置かない */
+@media(pointer:coarse){
+:root{--edge:26px;--x:max(var(--edge),1.6vw)}
+.controls{padding-left:var(--x);padding-right:var(--x)}
+.stage{padding:var(--g) var(--edge) 22px}
+.scope{right:var(--edge);bottom:var(--edge);width:min(380px,calc(100vw - 2*var(--edge)))}
+}
+@media(pointer:coarse) and (max-width:600px){.scroll{margin:0 var(--edge);border-radius:10px}}

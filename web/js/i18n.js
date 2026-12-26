@@ -51,7 +51,8 @@ export const EN = {
   'ボリューム': 'Volume', 'トーン': 'Tone', 'コイルタップ': 'Coil split', 'ピック位置': 'Pick position', 'ピックの硬さ': 'Pick stiffness', '弦高': 'Action', '弦の古さ': 'String age', 'PUとの距離': 'PU distance', 'シールド容量': 'Cable cap.', 'ハムノイズ': 'Hum', '音量': 'Level',
   // ペダル
   'ペダルボード': 'Pedalboard', '左上から順に音が通る。': 'Signal flows from the top left.', '{0}を前へ': 'Move {0} earlier', '{0}を後ろへ': 'Move {0} later', '{0}のスイッチ': '{0} switch',
-  'オートワウ': 'Auto-wah', 'コンプレッサー': 'Compressor', 'オーバードライブ': 'Overdrive', 'ディストーション': 'Distortion', 'フェイザー': 'Phaser', 'アンプ': 'Amp', 'コーラス': 'Chorus', 'フランジャー': 'Flanger', 'トレモロ': 'Tremolo', 'ディレイ': 'Delay', 'リバーブ': 'Reverb',
+  'オートワウ': 'Auto-wah', 'コンプレッサー': 'Compressor', 'オーバードライブ': 'Overdrive', 'ディストーション': 'Distortion', 'フェイザー': 'Phaser', 'アンプ': 'Amp', 'コーラス': 'Chorus', 'フランジャー': 'Flanger', 'トレモロ': 'Tremolo', 'ディレイ': 'Delay', 'リバーブ': 'Reverb', 'ダブラー': 'Doubler', 'マスターEQ': 'Master EQ', '低音': 'Low', '中音': 'Mid', '高音': 'High', '超高音': 'Air',
+  'ずれ': 'Offset', '音程の揺れ': 'Drift', '広がり': 'Width', 'ホール': 'Hall', 'プレート': 'Plate', 'スプリング': 'Spring',
   '感度': 'Sens', '周波数': 'Freq', 'ミックス': 'Mix', 'サステイン': 'Sustain', 'アタック': 'Attack', 'レベル': 'Level', 'ドライブ': 'Drive', '歪み': 'Drive', '速さ': 'Rate', '深さ': 'Depth', 'フィードバック': 'Feedback',
   '種類': 'Type', 'クリーン': 'Clean', 'クランチ': 'Crunch', 'リード': 'Lead', 'ゲイン': 'Gain', 'ベース': 'Bass', 'ミドル##音域': 'Mid', 'トレブル': 'Treble', 'マスター': 'Master', 'キャビ': 'Cab', 'マニュアル': 'Manual', '波形##揺れ': 'Shape', '丸い': 'round', '中間': 'medium', '四角い': 'square', 'タイム': 'Time', 'ピンポン': 'Ping-pong', '長さ': 'Decay', '{0} 秒': '{0} s',
   // 付属プリセット
@@ -81,6 +82,7 @@ export const EN = {
   'アルペジオ Am–F–C–G': 'Arpeggio Am–F–C–G', '刻みリフ Em': 'Chugging riff Em', 'ペンタのソロ Am': 'Pentatonic solo Am', '16分カッティング E9': '16th-note funk E9', 'カノンの主題(パッヘルベル)': 'Canon theme (Pachelbel)', 'ハーモニクスの鐘': 'Harmonic bells',
   'グリーンスリーブス(イングランド民謡)': 'Greensleeves (English folk song)', '歓喜の歌(ベートーヴェン)ロック版': 'Ode to Joy (Beethoven), rock version', 'エリーゼのために(ベートーヴェン)': 'Für Elise (Beethoven)', 'メヌエット ト長調(ペツォールト)': 'Minuet in G (Petzold)',
   '無伴奏チェロ組曲第1番 前奏曲(バッハ)冒頭': 'Cello Suite No. 1 Prelude (Bach), opening', 'トッカータ ニ短調(バッハ)冒頭': 'Toccata in D minor (Bach), opening', '山の魔王の宮殿にて(グリーグ)メタル版': 'In the Hall of the Mountain King (Grieg), metal version',
+  'カノン(パッヘルベル)ロック版': 'Canon (Pachelbel), rock version',
   '白鳥の湖 情景(チャイコフスキー)': 'Swan Lake, Scene (Tchaikovsky)', '交響曲第40番(モーツァルト)冒頭': 'Symphony No. 40 (Mozart), opening', 'アメイジング・グレイス(賛美歌)': 'Amazing Grace (hymn)', '聖者の行進(黒人霊歌)': 'When the Saints Go Marching In (spiritual)',
   'さくらさくら(日本古謡)': 'Sakura Sakura (Japanese traditional)', '荒城の月(滝廉太郎)前半': 'Kōjō no Tsuki (Rentarō Taki), first half', 'スカボロー・フェア(イングランド民謡)': 'Scarborough Fair (English folk song)', 'ジングルベル(ピアポント)': 'Jingle Bells (Pierpont)',
   'きよしこの夜(グルーバー)': 'Silent Night (Gruber)', '蛍の光(スコットランド民謡)': 'Auld Lang Syne (Scottish folk song)',
